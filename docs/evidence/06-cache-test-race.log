@@ -1,0 +1,34 @@
+# 06: test paket internal/cache dengan -race, diambil 2026-12-02T17:21:59Z
+--- PASS: TestDefaultConfigMatchesDecisions (0.00s)
+--- PASS: TestNewRejectsInvalidConfig (0.00s)
+--- PASS: TestTTLBoundary (0.00s)
+--- PASS: TestHitDoesNotExtendTTL (0.00s)
+--- PASS: TestErrorsAreNotCached (0.00s)
+--- PASS: TestExpiredEntriesAreSweptWithoutBeingRead (0.00s)
+--- PASS: TestMaxEntriesEvictsLeastRecentlyUsed (0.00s)
+--- PASS: TestMaxBytesCountsValueKeyAndOverhead (0.00s)
+--- PASS: TestOversizeValueIsServedButNotStored (0.00s)
+--- PASS: TestEntryLargerThanTotalBudgetIsRejected (0.00s)
+--- PASS: TestReplacingAnEntryKeepsAccountingExact (0.00s)
+--- PASS: TestConcurrentStressKeepsInvariants (0.07s)
+--- PASS: TestSingleflightCollapsesConcurrentLoads (0.05s)
+--- PASS: TestSingleflightDoesNotShareAcrossKeys (0.00s)
+--- PASS: TestLeaderCancellationDoesNotFailFollowers (0.03s)
+--- PASS: TestCancelledCallerReturnsImmediatelyAndFlightStillFillsCache (0.02s)
+--- PASS: TestLoadHasItsOwnTimeout (0.04s)
+--- PASS: TestLoaderContextKeepsValues (0.00s)
+--- PASS: TestLoaderPanicBecomesErrorAndIsNotCached (0.00s)
+    cache_test.go:582: entri=512  byte terhitung=698880 (0.67 MiB)  heap nyata=666536 (0.64 MiB)  nyata/terhitung=0.954
+    cache_test.go:582: entri=512  byte terhitung=10660352 (10.17 MiB)  heap nyata=10628008 (10.14 MiB)  nyata/terhitung=0.997
+    cache_test.go:582: entri=512  byte terhitung=16952320 (16.17 MiB)  heap nyata=21113768 (20.14 MiB)  nyata/terhitung=1.245
+    cache_test.go:582: entri=512  byte terhitung=65710592 (62.67 MiB)  heap nyata=67251112 (64.14 MiB)  nyata/terhitung=1.023
+    cache_test.go:582: entri=63  byte terhitung=66081771 (63.02 MiB)  heap nyata=66078152 (63.02 MiB)  nyata/terhitung=1.000
+--- PASS: TestAccountedBytesVersusRealHeap (0.10s)
+    --- PASS: TestAccountedBytesVersusRealHeap/1_KiB_(overhead_per_entri_dominan) (0.02s)
+    --- PASS: TestAccountedBytesVersusRealHeap/20_KiB (0.02s)
+    --- PASS: TestAccountedBytesVersusRealHeap/32_KiB_+_1_byte_(pembulatan_alokator_terburuk) (0.02s)
+    --- PASS: TestAccountedBytesVersusRealHeap/125_KiB_(byte_terhitung_mendekati_64_MiB) (0.03s)
+    --- PASS: TestAccountedBytesVersusRealHeap/1_MiB_=_batas_per_entri_(hanya_63_muat:_kunci_+_overhead_membuat_64_melewati_64_MiB) (0.01s)
+--- PASS: TestNoDuplicateLoadsUnderContention (0.07s)
+PASS
+ok  	article-be/internal/cache	1.415s

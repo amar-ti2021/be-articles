@@ -1,0 +1,21 @@
+# Bukti 06: uji mutasi pada internal/cache/cache.go, diambil 2026-12-02T17:22:01Z
+# Tiap mutasi dipasang sementara, test paket dijalankan, lalu berkas asli dipulihkan (cmp). Berkas asli: semua lolos.
+
+[C1]  tanpa singleflight (kunci flight unik per pemanggil)  -> TestSingleflightCollapsesConcurrentLoads, TestLeaderCancellationDoesNotFailFollowers, TestNoDuplicateLoadsUnderContention
+[C2]  hit memperpanjang TTL                                  -> TestTTLBoundary, TestHitDoesNotExtendTTL
+[C3]  batas TTL off-by-one (tepat TTL masih berlaku)         -> TestTTLBoundary, TestHitDoesNotExtendTTL
+[C4]  byte terhitung tanpa EntryOverhead (256)               -> 8 test (akuntansi dan kapasitas)
+[C5]  byte terhitung tanpa panjang kunci                     -> 7 test
+[C6]  nilai di atas MaxEntryBytes tetap disimpan             -> TestOversizeValueIsServedButNotStored
+[C7]  tanpa batas jumlah entri (512)                         -> TestMaxEntriesEvictsLeastRecentlyUsed
+[C8]  tanpa batas byte (64 MiB)                              -> TestMaxBytesCountsValueKeyAndOverhead, TestConcurrentStressKeepsInvariants, TestAccountedBytesVersusRealHeap
+[C9]  mengusir entri paling BARU dipakai (bukan LRU)         -> TestMaxEntriesEvictsLeastRecentlyUsed, TestMaxBytesCountsValueKeyAndOverhead
+[C10] galat dari loader ikut disimpan                        -> TestErrorsAreNotCached, TestLoadHasItsOwnTimeout
+[C11] pemuatan ikut dibatalkan bersama pemanggil pertama     -> TestLeaderCancellationDoesNotFailFollowers
+[C12] panic di loader tidak ditangkap                        -> proses uji MATI dengan "panic: rahasia internal"
+        (percobaan 1 tampak "tidak ada test gagal" hanya karena filter saya mencari "--- FAIL"; keluaran mentah
+        menunjukkan proses crash. Pada server nyata ini mematikan seluruh layanan: loader berjalan di goroutine
+        singleflight sehingga recover milik middleware HTTP tidak menjangkaunya.)
+[C13] tanpa sapuan entri kedaluwarsa                         -> TestExpiredEntriesAreSweptWithoutBeingRead
+[C14] tanpa pemeriksaan ulang di dalam flight                -> HANYA TestNoDuplicateLoadsUnderContention (5 dari 5 putaran)
+        (percobaan 1 salah pola sed: ikut mematikan lookup pertama, sehingga hasilnya menyesatkan; diulang)
