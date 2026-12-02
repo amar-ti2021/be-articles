@@ -84,7 +84,7 @@ def psql(sql, timeout=600):
     return p.stdout
 
 
-PRE = "SET plan_cache_mode = force_custom_plan;\nSET client_min_messages = error;\n"
+PRE = "SET plan_cache_mode = force_custom_plan;\nSET client_min_messages = error;\n" + os.environ.get("BENCH_SESSION_SQL", "") + "\n"
 
 
 def deep_cursor():

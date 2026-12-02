@@ -1,0 +1,12 @@
+# HTTP end-to-end pada article_bench_old, cache MATI (ARTICLE_CACHE_TTL=0), 3 permintaan berurutan (detik).
+# "rpc1.1" = DSN ditambah &random_page_cost=1.1 (tanpa perubahan kode/query aplikasi).
+bawaan [ 8.310273 8.024064 7.807602 ] /articles?query=xlamaran&limit=20
+bawaan [ 8.157272 7.849692 7.982875 ] /articles?query=xlamasangat&limit=20
+bawaan [ 8.019181 8.079046 8.371094 ] /articles?query=xlamaran+yang&limit=20
+bawaan [ 6.402482 1.819335 1.353841 ] /articles?author=Redaksi+Nusantara&query=xlamaran&limit=20
+bawaan [ 0.619716 0.344778 0.333640 ] /articles?author=Budi+Santoso&query=xorimax&limit=20
+rpc1.1 [ 0.380318 0.207161 0.176958 ] /articles?query=xlamaran&limit=20
+rpc1.1 [ 0.824695 0.314579 0.296614 ] /articles?query=xlamasangat&limit=20
+rpc1.1 [ 0.204547 0.172907 0.170702 ] /articles?query=xlamaran+yang&limit=20
+rpc1.1 [ 1.897185 1.277105 1.342396 ] /articles?author=Redaksi+Nusantara&query=xlamaran&limit=20
+rpc1.1 [ 0.123058 0.069361 0.071345 ] /articles?author=Budi+Santoso&query=xorimax&limit=20
