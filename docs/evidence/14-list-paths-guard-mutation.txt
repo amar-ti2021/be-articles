@@ -1,0 +1,6 @@
+# Uji mutasi penjaga pemeriksaan jalur di TestListPathsMatchReferenceQuery (DSN ada, REQUIRE_INTEGRATION=1)
+# Setelah perbaikan, tanpa DSN pemeriksaan jalur dilewati bersama subtest-nya; dengan database ia tetap wajib.
+M1  penghitung `ran` tidak pernah naik            -> GAGAL: "tidak ada subtest yang berjalan padahal database wajib ada; ekuivalensi jalur tidak terbukti"
+M2  jalur "gin" tidak pernah dicatat (seen)       -> GAGAL: jalur "gin" tidak pernah dijalankan oleh test ini; ekuivalensinya tidak terbukti
+M3  REQUIRE_INTEGRATION=1 tanpa DSN               -> GAGAL: tidak ada subtest yang berjalan padahal database wajib ada
+Kode dikembalikan sesudah tiap mutasi; `git diff` hanya memuat perbaikan.

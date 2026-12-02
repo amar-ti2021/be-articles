@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"article-be/internal/article"
 	"article-be/internal/article/postgres"
+	"article-be/internal/dbtest"
 )
 
 // Data uji untuk membandingkan setiap jalur ListArticles dengan query referensi (bentuk lama: satu SELECT dengan
@@ -142,10 +144,14 @@ func TestListPathsMatchReferenceQuery(t *testing.T) {
 
 	var mu sync.Mutex
 	seen := map[string]bool{}
+	ran := 0 // jumlah subtest yang benar-benar mendapat database
 
 	for _, pl := range planners {
 		t.Run(pl.name, func(t *testing.T) {
-			e := newEnvWithPlannerParams(t, pl.params)
+			e := newEnvWithPlannerParams(t, pl.params) // dilewati (atau gagal bila REQUIRE_INTEGRATION=1) tanpa database
+			mu.Lock()
+			ran++
+			mu.Unlock()
 			seedPathData(t, e)
 			for _, w := range windows {
 				store := postgres.NewStore(e.pool, postgres.WithKeywordWindow(w.rows), postgres.WithTrace(func(p string) {
@@ -189,6 +195,14 @@ func TestListPathsMatchReferenceQuery(t *testing.T) {
 		})
 	}
 
+	// Tanpa database semua subtest dilewati, sehingga tidak ada jalur yang bisa dibuktikan dan pemeriksaan di bawah
+	// tidak berlaku. Bila database wajib ada (REQUIRE_INTEGRATION=1), pemeriksaan ini tidak boleh ikut dilewati.
+	if ran == 0 {
+		if os.Getenv(dbtest.EnvRequire) == "1" {
+			t.Fatal("tidak ada subtest yang berjalan padahal database wajib ada; ekuivalensi jalur tidak terbukti")
+		}
+		return
+	}
 	for _, p := range []string{postgres.PathNewest, postgres.PathAuthor, postgres.PathWindow, postgres.PathWindowExhausted, postgres.PathGIN} {
 		if !seen[p] {
 			t.Errorf("jalur %q tidak pernah dijalankan oleh test ini; ekuivalensinya tidak terbukti", p)

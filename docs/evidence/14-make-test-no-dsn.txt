@@ -1,0 +1,14 @@
+# make test TANPA ARTICLE_TEST_DSN (env -u ARTICLE_TEST_DSN -u REQUIRE_INTEGRATION), setelah perbaikan: harus lolos, test database dilewati
+scripts/go.sh test -count=1 ./...
+?   	article-be/cmd/api	[no test files]
+?   	article-be/cmd/burst	[no test files]
+?   	article-be/cmd/migrate	[no test files]
+?   	article-be/cmd/seed	[no test files]
+ok  	article-be/internal/archtest	0.004s
+ok  	article-be/internal/article	0.005s
+ok  	article-be/internal/article/postgres	0.006s
+ok  	article-be/internal/cache	0.206s
+?   	article-be/internal/dbtest	[no test files]
+ok  	article-be/internal/seedgen	3.605s
+ok  	article-be/internal/transport/httpapi	0.166s
+exit=0
