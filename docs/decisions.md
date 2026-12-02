@@ -132,8 +132,14 @@ Hasil yang perlu diketahui:
   manual (`TestSearchColumnFollowsEdits`). Itulah alasan kolom generated.
 - **Karakter, bukan byte, di DB:** 255 huruf `é` (510 byte) diterima untuk `title`, dan 100.000 huruf `é` (200.000 byte)
   untuk `body`; 256 dan 100.001 karakter ditolak.
-- **Body ekstrem tidak merusak `tsvector`:** body 100.000 karakter berisi token unik, satu kata 100.000 karakter, dan
-  100.000 emoji semuanya berhasil di-insert (batas internal `tsvector` sekitar 1 MB tidak tercapai).
+- **Berhasil di-insert tidak sama dengan terindeks.** Body 100.000 karakter berisi token unik, satu kata 100.000
+  karakter, dan 100.000 emoji semuanya berhasil di-insert (tersimpan utuh), tetapi dua yang terakhir menyumbang nol
+  lexeme dan tidak dapat dicari; hanya judulnya yang terindeks. Rincian tiga lapisan (tersimpan, terindeks, dapat
+  ditemukan), batas token 2046 byte, perilaku emoji, dan batas posisi ada di `docs/search-limits.md`.
+- **Aturan sisi query (ditetapkan sebagai default, diimplementasikan di langkah 3):** kata query yang tidak menghasilkan
+  lexeme (emoji, tanda baca, kata di atas 2046 byte) diabaikan; jika semua kata diabaikan, hasilnya kosong. Query yang
+  kosong atau hanya spasi tetap dianggap tidak diberikan. Alasan: tanpa ini rancangan per kata membuat `halo 😀` tidak
+  menemukan apa pun (`TestQuerySideDropsTermsWithoutLexemes`).
 - **Indeks:** keempat bentuk query (daftar terbaru, filter author + terbaru, keyword, nama author ternormalisasi) DAPAT memakai
   indeksnya masing-masing. Ini dibuktikan dengan `EXPLAIN` pada tabel kecil dengan `enable_seqscan=off`, jadi hanya
   bukti "bisa dipakai", bukan performa; plan performa memakai seed besar di langkah 6.
@@ -149,3 +155,5 @@ Hasil yang perlu diketahui:
 | `docs/evidence/01-require-integration-guard.txt` | Tanpa DSN, `REQUIRE_INTEGRATION=1` menggagalkan test; tanpa keduanya test dilewati |
 | `docs/evidence/02-test-integration.log` | Output `make test-integration` penuh setelah langkah 2: 13 test tingkat atas dan 65 subtest lolos, 0 gagal, 0 skip |
 | `docs/evidence/02-schema-dump.sql` | Skema nyata di database utama setelah `make migrate` (`pg_dump -s`) |
+| `docs/evidence/03-fts-limits-exploration.txt` + `.sql` | Eksplorasi batas pengindeksan (token panjang, multibyte, emoji, posisi, ukuran `tsvector`) dan percobaan melampaui batas body |
+| `docs/evidence/03-fts-limits-test.log` | Test karakterisasi tersimpan/terindeks/dapat ditemukan (23 test dan subtest lolos) |

@@ -1,0 +1,215 @@
+?   	article-be/cmd/migrate	[no test files]
+=== RUN   TestPostgresDetailsStayInAdapter
+    boundary_test.go:68: memeriksa 3 berkas .go di luar adapter
+--- PASS: TestPostgresDetailsStayInAdapter (0.00s)
+PASS
+ok  	article-be/internal/archtest	0.001s
+?   	article-be/internal/article	[no test files]
+=== RUN   TestMigrateDownRemovesSchemaAndReapplies
+--- PASS: TestMigrateDownRemovesSchemaAndReapplies (0.06s)
+=== RUN   TestTextSearchConfigsExist
+--- PASS: TestTextSearchConfigsExist (0.00s)
+=== RUN   TestStopwordBehaviourMatchesDecision
+--- PASS: TestStopwordBehaviourMatchesDecision (0.00s)
+=== RUN   TestMatchingExamplesPerTerm
+=== RUN   TestMatchingExamplesPerTerm/cocok/menerbitkan@Pemerintah_menerbitkan_aturan
+=== RUN   TestMatchingExamplesPerTerm/cocok/penulis@Dia_sedang_menulis
+=== RUN   TestMatchingExamplesPerTerm/cocok/BERAS@Harga_beras_naik
+=== RUN   TestMatchingExamplesPerTerm/cocok/pajak@Kebijakan_perpajakan_baru
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/gula@Harga_beras_naik
+=== RUN   TestMatchingExamplesPerTerm/batas/terbit@Pemerintah_menerbitkan_aturan
+=== RUN   TestMatchingExamplesPerTerm/batas/tulis@Dia_sedang_menulis
+=== RUN   TestMatchingExamplesPerTerm/batas/makan@Makanan_khas_daerah
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/aja@Harga_pajak_naik
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/berass@Harga_beras_naik
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/rice@Harga_beras_naik
+=== RUN   TestMatchingExamplesPerTerm/cocok/run@The_company_is
+=== RUN   TestMatchingExamplesPerTerm/cocok/runs@The_company_is
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/walk@The_company_is
+=== RUN   TestMatchingExamplesPerTerm/batas/university@The_universe_is
+=== RUN   TestMatchingExamplesPerTerm/batas/the@The_company_is
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/the@Harga_beras_naik
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/yang@Harga_beras_naik
+=== RUN   TestMatchingExamplesPerTerm/batas/yang@Pemerintah_yang_baru
+=== RUN   TestMatchingExamplesPerTerm/cocok/startup_pendanaan@Startup_lokal_mendapatkan
+=== RUN   TestMatchingExamplesPerTerm/cocok/run_budget@Meeting_kemarin_membahas
+=== RUN   TestMatchingExamplesPerTerm/cocok/bahas_running@Meeting_kemarin_membahas
+=== RUN   TestMatchingExamplesPerTerm/cocok/bahas_run@Meeting_kemarin_membahas
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/rapat@Meeting_kemarin_membahas
+=== RUN   TestMatchingExamplesPerTerm/tidak-cocok/budget_rapat@Meeting_kemarin_membahas
+--- PASS: TestMatchingExamplesPerTerm (0.01s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/menerbitkan@Pemerintah_menerbitkan_aturan (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/penulis@Dia_sedang_menulis (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/BERAS@Harga_beras_naik (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/pajak@Kebijakan_perpajakan_baru (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/gula@Harga_beras_naik (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/batas/terbit@Pemerintah_menerbitkan_aturan (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/batas/tulis@Dia_sedang_menulis (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/batas/makan@Makanan_khas_daerah (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/aja@Harga_pajak_naik (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/berass@Harga_beras_naik (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/rice@Harga_beras_naik (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/run@The_company_is (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/runs@The_company_is (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/walk@The_company_is (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/batas/university@The_universe_is (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/batas/the@The_company_is (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/the@Harga_beras_naik (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/yang@Harga_beras_naik (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/batas/yang@Pemerintah_yang_baru (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/startup_pendanaan@Startup_lokal_mendapatkan (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/run_budget@Meeting_kemarin_membahas (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/bahas_running@Meeting_kemarin_membahas (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/cocok/bahas_run@Meeting_kemarin_membahas (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/rapat@Meeting_kemarin_membahas (0.00s)
+    --- PASS: TestMatchingExamplesPerTerm/tidak-cocok/budget_rapat@Meeting_kemarin_membahas (0.00s)
+=== RUN   TestIndonesianRootVsDerived
+=== RUN   TestIndonesianRootVsDerived/baca->membaca
+=== RUN   TestIndonesianRootVsDerived/jalan->berjalan
+=== RUN   TestIndonesianRootVsDerived/sapu->menyapu
+=== RUN   TestIndonesianRootVsDerived/pukul->memukul
+=== RUN   TestIndonesianRootVsDerived/pajak->perpajakan
+=== RUN   TestIndonesianRootVsDerived/tulis->menulis
+=== RUN   TestIndonesianRootVsDerived/terbit->menerbitkan
+=== RUN   TestIndonesianRootVsDerived/kirim->mengirim
+=== RUN   TestIndonesianRootVsDerived/masak->memasak
+=== RUN   TestIndonesianRootVsDerived/tanam->menanam
+--- PASS: TestIndonesianRootVsDerived (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/baca->membaca (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/jalan->berjalan (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/sapu->menyapu (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/pukul->memukul (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/pajak->perpajakan (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/tulis->menulis (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/terbit->menerbitkan (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/kirim->mengirim (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/masak->memasak (0.00s)
+    --- PASS: TestIndonesianRootVsDerived/tanam->menanam (0.00s)
+=== RUN   TestPerTermBeatsWholeQuery
+=== RUN   TestPerTermBeatsWholeQuery/run_pajak
+=== RUN   TestPerTermBeatsWholeQuery/runs_perpajakan
+--- PASS: TestPerTermBeatsWholeQuery (0.00s)
+    --- PASS: TestPerTermBeatsWholeQuery/run_pajak (0.00s)
+    --- PASS: TestPerTermBeatsWholeQuery/runs_perpajakan (0.00s)
+=== RUN   TestStoredVersusIndexedVersusFindable
+=== RUN   TestStoredVersusIndexedVersusFindable/teks_biasa
+    fts_limits_test.go:135: tersimpan=23 karakter | terindeks=5 lexeme (baseline judul saja=1), 83 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/kata_di_posisi_20.001_(di_atas_batas_posisi_16383)
+    fts_limits_test.go:135: tersimpan=40010 karakter | terindeks=3 lexeme (baseline judul saja=1), 562 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_ASCII_2046_byte
+    fts_limits_test.go:135: tersimpan=2057 karakter | terindeks=4 lexeme (baseline judul saja=1), 102 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_ASCII_2047_byte_(diabaikan)
+    fts_limits_test.go:135: tersimpan=2058 karakter | terindeks=3 lexeme (baseline judul saja=1), 51 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_multibyte_1023_karakter_=_2046_byte
+    fts_limits_test.go:135: tersimpan=1034 karakter | terindeks=4 lexeme (baseline judul saja=1), 103 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_multibyte_1024_karakter_=_2048_byte_(diabaikan)
+    fts_limits_test.go:135: tersimpan=1035 karakter | terindeks=3 lexeme (baseline judul saja=1), 51 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/satu_kata_100.000_karakter_tanpa_spasi
+    fts_limits_test.go:135: tersimpan=100000 karakter | terindeks=1 lexeme (baseline judul saja=1), 21 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/100.000_emoji
+    fts_limits_test.go:135: tersimpan=100000 karakter | terindeks=1 lexeme (baseline judul saja=1), 21 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/hanya_tanda_baca
+    fts_limits_test.go:135: tersimpan=100000 karakter | terindeks=1 lexeme (baseline judul saja=1), 21 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/emoji_menempel_pada_kata
+    fts_limits_test.go:135: tersimpan=33 karakter | terindeks=7 lexeme (baseline judul saja=1), 109 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/emoji_keycap_1_+_VS16_+_keycap
+    fts_limits_test.go:135: tersimpan=17 karakter | terindeks=5 lexeme (baseline judul saja=1), 85 byte tsvector
+--- PASS: TestStoredVersusIndexedVersusFindable (0.10s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/teks_biasa (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/kata_di_posisi_20.001_(di_atas_batas_posisi_16383) (0.02s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_ASCII_2046_byte (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_ASCII_2047_byte_(diabaikan) (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_multibyte_1023_karakter_=_2046_byte (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_multibyte_1024_karakter_=_2048_byte_(diabaikan) (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/satu_kata_100.000_karakter_tanpa_spasi (0.01s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/100.000_emoji (0.01s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/hanya_tanda_baca (0.01s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/emoji_menempel_pada_kata (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/emoji_keycap_1_+_VS16_+_keycap (0.00s)
+=== RUN   TestWorstCaseTsvectorSizeStaysUnderPostgresLimit
+    fts_limits_test.go:182: 50.000 token CJK unik: 50001 lexeme; tsvector 632786 byte mentah, 405293 byte tersimpan
+--- PASS: TestWorstCaseTsvectorSizeStaysUnderPostgresLimit (0.11s)
+=== RUN   TestQuerySideDropsTermsWithoutLexemes
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/emoji_saja
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/kata_dan_emoji
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/kata_3000_huruf
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/kata_dan_token_3000_huruf
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/tanda_baca_saja
+--- PASS: TestQuerySideDropsTermsWithoutLexemes (0.05s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/emoji_saja (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_dan_emoji (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_3000_huruf (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_dan_token_3000_huruf (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/tanda_baca_saja (0.00s)
+=== RUN   TestMigrateAppliesSchemaAndIsRepeatable
+--- PASS: TestMigrateAppliesSchemaAndIsRepeatable (0.06s)
+=== RUN   TestConstraints
+=== RUN   TestConstraints/title_kosong_ditolak
+=== RUN   TestConstraints/title_256_karakter_ditolak
+=== RUN   TestConstraints/title_255_karakter_diterima
+=== RUN   TestConstraints/title_255_karakter_multibyte_(510_byte)_diterima
+=== RUN   TestConstraints/body_kosong_ditolak
+=== RUN   TestConstraints/body_100.001_karakter_ditolak
+=== RUN   TestConstraints/body_100.000_karakter_diterima
+=== RUN   TestConstraints/body_100.000_karakter_multibyte_(200.000_byte)_diterima
+=== RUN   TestConstraints/author_tidak_dikenal_ditolak_FK
+=== RUN   TestConstraints/updated_at_tidak_boleh_sebelum_created_at
+=== RUN   TestConstraints/nama_author_boleh_sama_(tidak_unik)
+=== RUN   TestConstraints/nama_author_201_karakter_ditolak
+--- PASS: TestConstraints (0.07s)
+    --- PASS: TestConstraints/title_kosong_ditolak (0.00s)
+    --- PASS: TestConstraints/title_256_karakter_ditolak (0.00s)
+    --- PASS: TestConstraints/title_255_karakter_diterima (0.00s)
+    --- PASS: TestConstraints/title_255_karakter_multibyte_(510_byte)_diterima (0.00s)
+    --- PASS: TestConstraints/body_kosong_ditolak (0.00s)
+    --- PASS: TestConstraints/body_100.001_karakter_ditolak (0.00s)
+    --- PASS: TestConstraints/body_100.000_karakter_diterima (0.00s)
+    --- PASS: TestConstraints/body_100.000_karakter_multibyte_(200.000_byte)_diterima (0.01s)
+    --- PASS: TestConstraints/author_tidak_dikenal_ditolak_FK (0.00s)
+    --- PASS: TestConstraints/updated_at_tidak_boleh_sebelum_created_at (0.00s)
+    --- PASS: TestConstraints/nama_author_boleh_sama_(tidak_unik) (0.00s)
+    --- PASS: TestConstraints/nama_author_201_karakter_ditolak (0.00s)
+=== RUN   TestSearchColumnFollowsEdits
+--- PASS: TestSearchColumnFollowsEdits (0.05s)
+=== RUN   TestNormalizeAuthorName
+=== RUN   TestNormalizeAuthorName/huruf_kecil
+=== RUN   TestNormalizeAuthorName/spasi_tepi_dan_berulang
+=== RUN   TestNormalizeAuthorName/tab_dan_newline
+=== RUN   TestNormalizeAuthorName/CRLF_di_tengah
+=== RUN   TestNormalizeAuthorName/hanya_whitespace
+=== RUN   TestNormalizeAuthorName/kosong
+=== RUN   TestNormalizeAuthorName/huruf_non-ASCII
+=== RUN   TestNormalizeAuthorName/NBSP_tidak_ditangani
+=== RUN   TestNormalizeAuthorName/NULL_tetap_NULL
+--- PASS: TestNormalizeAuthorName (0.05s)
+    --- PASS: TestNormalizeAuthorName/huruf_kecil (0.00s)
+    --- PASS: TestNormalizeAuthorName/spasi_tepi_dan_berulang (0.00s)
+    --- PASS: TestNormalizeAuthorName/tab_dan_newline (0.00s)
+    --- PASS: TestNormalizeAuthorName/CRLF_di_tengah (0.00s)
+    --- PASS: TestNormalizeAuthorName/hanya_whitespace (0.00s)
+    --- PASS: TestNormalizeAuthorName/kosong (0.00s)
+    --- PASS: TestNormalizeAuthorName/huruf_non-ASCII (0.00s)
+    --- PASS: TestNormalizeAuthorName/NBSP_tidak_ditangani (0.00s)
+    --- PASS: TestNormalizeAuthorName/NULL_tetap_NULL (0.00s)
+=== RUN   TestIndexesAreUsableByQueryShapes
+=== RUN   TestIndexesAreUsableByQueryShapes/daftar_terbaru
+=== RUN   TestIndexesAreUsableByQueryShapes/filter_author_+_terbaru
+=== RUN   TestIndexesAreUsableByQueryShapes/keyword
+=== RUN   TestIndexesAreUsableByQueryShapes/nama_author_ternormalisasi
+--- PASS: TestIndexesAreUsableByQueryShapes (0.06s)
+    --- PASS: TestIndexesAreUsableByQueryShapes/daftar_terbaru (0.00s)
+    --- PASS: TestIndexesAreUsableByQueryShapes/filter_author_+_terbaru (0.00s)
+    --- PASS: TestIndexesAreUsableByQueryShapes/keyword (0.00s)
+    --- PASS: TestIndexesAreUsableByQueryShapes/nama_author_ternormalisasi (0.00s)
+=== RUN   TestExtremeBodiesAreAccepted
+=== RUN   TestExtremeBodiesAreAccepted/100.000_karakter_token_unik
+=== RUN   TestExtremeBodiesAreAccepted/satu_kata_100.000_karakter_tanpa_spasi
+=== RUN   TestExtremeBodiesAreAccepted/emoji_100.000_karakter_(4_byte_masing-masing)
+--- PASS: TestExtremeBodiesAreAccepted (0.08s)
+    --- PASS: TestExtremeBodiesAreAccepted/100.000_karakter_token_unik (0.02s)
+    --- PASS: TestExtremeBodiesAreAccepted/satu_kata_100.000_karakter_tanpa_spasi (0.00s)
+    --- PASS: TestExtremeBodiesAreAccepted/emoji_100.000_karakter_(4_byte_masing-masing) (0.01s)
+PASS
+ok  	article-be/internal/article/postgres	0.720s
+?   	article-be/internal/dbtest	[no test files]
+?   	article-be/internal/transport/httpapi	[no test files]

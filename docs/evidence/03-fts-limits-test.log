@@ -1,0 +1,60 @@
+=== RUN   TestStoredVersusIndexedVersusFindable
+=== RUN   TestStoredVersusIndexedVersusFindable/teks_biasa
+    fts_limits_test.go:135: tersimpan=23 karakter | terindeks=5 lexeme (baseline judul saja=1), 83 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/kata_di_posisi_20.001_(di_atas_batas_posisi_16383)
+    fts_limits_test.go:135: tersimpan=40010 karakter | terindeks=3 lexeme (baseline judul saja=1), 562 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_ASCII_2046_byte
+    fts_limits_test.go:135: tersimpan=2057 karakter | terindeks=4 lexeme (baseline judul saja=1), 102 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_ASCII_2047_byte_(diabaikan)
+    fts_limits_test.go:135: tersimpan=2058 karakter | terindeks=3 lexeme (baseline judul saja=1), 51 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_multibyte_1023_karakter_=_2046_byte
+    fts_limits_test.go:135: tersimpan=1034 karakter | terindeks=4 lexeme (baseline judul saja=1), 103 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/token_multibyte_1024_karakter_=_2048_byte_(diabaikan)
+    fts_limits_test.go:135: tersimpan=1035 karakter | terindeks=3 lexeme (baseline judul saja=1), 51 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/satu_kata_100.000_karakter_tanpa_spasi
+    fts_limits_test.go:135: tersimpan=100000 karakter | terindeks=1 lexeme (baseline judul saja=1), 21 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/100.000_emoji
+    fts_limits_test.go:135: tersimpan=100000 karakter | terindeks=1 lexeme (baseline judul saja=1), 21 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/hanya_tanda_baca
+    fts_limits_test.go:135: tersimpan=100000 karakter | terindeks=1 lexeme (baseline judul saja=1), 21 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/emoji_menempel_pada_kata
+    fts_limits_test.go:135: tersimpan=33 karakter | terindeks=7 lexeme (baseline judul saja=1), 109 byte tsvector
+=== RUN   TestStoredVersusIndexedVersusFindable/emoji_keycap_1_+_VS16_+_keycap
+    fts_limits_test.go:135: tersimpan=17 karakter | terindeks=5 lexeme (baseline judul saja=1), 85 byte tsvector
+--- PASS: TestStoredVersusIndexedVersusFindable (0.11s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/teks_biasa (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/kata_di_posisi_20.001_(di_atas_batas_posisi_16383) (0.02s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_ASCII_2046_byte (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_ASCII_2047_byte_(diabaikan) (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_multibyte_1023_karakter_=_2046_byte (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/token_multibyte_1024_karakter_=_2048_byte_(diabaikan) (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/satu_kata_100.000_karakter_tanpa_spasi (0.01s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/100.000_emoji (0.01s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/hanya_tanda_baca (0.01s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/emoji_menempel_pada_kata (0.00s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/emoji_keycap_1_+_VS16_+_keycap (0.00s)
+=== RUN   TestWorstCaseTsvectorSizeStaysUnderPostgresLimit
+    fts_limits_test.go:182: 50.000 token CJK unik: 50001 lexeme; tsvector 632786 byte mentah, 405293 byte tersimpan
+--- PASS: TestWorstCaseTsvectorSizeStaysUnderPostgresLimit (0.11s)
+=== RUN   TestQuerySideDropsTermsWithoutLexemes
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/emoji_saja
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/kata_dan_emoji
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/kata_3000_huruf
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/kata_dan_token_3000_huruf
+=== RUN   TestQuerySideDropsTermsWithoutLexemes/tanda_baca_saja
+--- PASS: TestQuerySideDropsTermsWithoutLexemes (0.05s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/emoji_saja (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_dan_emoji (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_3000_huruf (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_dan_token_3000_huruf (0.00s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/tanda_baca_saja (0.00s)
+=== RUN   TestExtremeBodiesAreAccepted
+=== RUN   TestExtremeBodiesAreAccepted/100.000_karakter_token_unik
+=== RUN   TestExtremeBodiesAreAccepted/satu_kata_100.000_karakter_tanpa_spasi
+=== RUN   TestExtremeBodiesAreAccepted/emoji_100.000_karakter_(4_byte_masing-masing)
+--- PASS: TestExtremeBodiesAreAccepted (0.08s)
+    --- PASS: TestExtremeBodiesAreAccepted/100.000_karakter_token_unik (0.02s)
+    --- PASS: TestExtremeBodiesAreAccepted/satu_kata_100.000_karakter_tanpa_spasi (0.00s)
+    --- PASS: TestExtremeBodiesAreAccepted/emoji_100.000_karakter_(4_byte_masing-masing) (0.01s)
+PASS
+ok  	article-be/internal/article/postgres	0.356s

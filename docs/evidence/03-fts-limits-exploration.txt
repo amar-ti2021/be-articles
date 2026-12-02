@@ -1,0 +1,169 @@
+# Bukti 03: eksplorasi batas pengindeksan full-text search pada instance Compose proyek
+# Diambil: 2026-12-02T16:31:33Z. PostgreSQL 17.11, collation en_US.utf8. Output mentah (termasuk pesan DETAIL dari Postgres).
+# Bagian A-H: docs/evidence/03-fts-limits-exploration.sql (dijalankan: docker compose exec -T db psql -U article -d article -X < berkas itu); bagian I dijalankan terpisah (SQL-nya tercantum di bawah header bagiannya).
+
+Pager usage is off.
+Border style is 1.
+SET
+=== A. Panjang token maksimum (huruf ASCII): berapa lexeme terbentuk? ===
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+ panjang | lexeme_simple | lexeme_indonesian | lexeme_english 
+---------+---------------+-------------------+----------------
+    1000 |             1 |                 1 |              1
+    2000 |             1 |                 1 |              1
+    2045 |             1 |                 1 |              1
+    2046 |             1 |                 1 |              1
+    2047 |             0 |                 0 |              0
+    2048 |             0 |                 0 |              0
+    2049 |             0 |                 0 |              0
+    3000 |             0 |                 0 |              0
+  100000 |             0 |                 0 |              0
+(9 rows)
+
+=== B. Token multibyte (huruf e-akut, 2 byte/karakter): batas dalam karakter atau byte? ===
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+ karakter | byte | lexeme_simple 
+----------+------+---------------
+     1000 | 2000 |             1
+     1022 | 2044 |             1
+     1023 | 2046 |             1
+     1024 | 2048 |             0
+     1025 | 2050 |             0
+(5 rows)
+
+=== C. Token campuran huruf+angka dan URL panjang ===
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+     kasus     | lexeme 
+---------------+--------
+ campuran 2046 |      1
+ campuran 2048 |      0
+ url path 3000 |      1
+ url path 100  |      3
+(4 rows)
+
+=== D. Token di dalam kalimat: hanya token terlalu panjang yang hilang ===
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+      tsvector      
+--------------------
+ 'akhir':2 'awal':1
+(1 row)
+
+=== E. Emoji dan simbol: token apa yang dikenali parser? ===
+   alias   |       token        
+-----------+--------------------
+ asciiword | halo
+ blank     | 😀
+ asciiword | dunia
+ blank     |  😀😀😀 👍🏽 ❤️ 🇮🇩 
+ numword   | 1️⃣
+ blank     |  #
+ asciiword | tagar
+ blank     |  @
+ asciiword | user
+ blank     |  
+ asciiword | kata
+ blank     | 😀
+(12 rows)
+
+--- tsvector hasilnya (simple / indonesian / english)
+                        simple                        |                      indonesian                      
+------------------------------------------------------+------------------------------------------------------
+ '1️⃣':3 'dunia':2 'halo':1 'kata':6 'tagar':4 'user':5 | '1️⃣':3 'dunia':2 'halo':1 'kata':6 'tagar':4 'user':5
+(1 row)
+
+ lexeme_untuk_100000_emoji 
+---------------------------
+                         0
+(1 row)
+
+=== F. Posisi dan jumlah posisi per lexeme ===
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+ lexeme | tiga_posisi_pertama | jumlah_posisi | posisi_terakhir 
+--------+---------------------+---------------+-----------------
+ akhir  | {16383}             |             1 |           16383
+ kata   | {1,2,3}             |           255 |             255
+(2 rows)
+
+=== G. Dokumen dengan lexeme unik terbanyak (batas ukuran tsvector sekitar 1 MiB) ===
+            kasus            | lexeme | byte_tsvector 
+-----------------------------+--------+---------------
+ token latin unik 7 karakter |  14286 |        228584
+(1 row)
+
+=== H. Sisi query: token panjang dan emoji pada plainto_tsquery ===
+NOTICE:  text-search query contains only stop words or doesn't contain lexemes, ignored
+NOTICE:  text-search query contains only stop words or doesn't contain lexemes, ignored
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  text-search query contains only stop words or doesn't contain lexemes, ignored
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  text-search query contains only stop words or doesn't contain lexemes, ignored
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+NOTICE:  word is too long to be indexed
+DETAIL:  Words longer than 2047 characters are ignored.
+       query       | tsquery | node 
+-------------------+---------+------
+ emoji saja        |         |    0
+ halo + emoji      | 'halo'  |    1
+ token 3000 huruf  |         |    0
+ halo + token 3000 | 'halo'  |    1
+(4 rows)
+
+
+Pager usage is off.
+=== I. Skenario terburuk: 100.000 karakter, token unik aksara CJK dipisah spasi ===
+              kasus              | karakter | byte_utf8 | lexeme | byte_tsvector_mentah 
+---------------------------------+----------+-----------+--------+----------------------
+ cjk BMP + astral (50.000 token) |   100000 |    229008 |  50000 |               632772
+(1 row)
+
+
+# === J. Upaya memicu batas ukuran tsvector di luar batas body (208.051 karakter = 2x batas body) ===
+# Tidak ada error: 104.026 lexeme berhasil dibentuk. Batas Postgres (sekitar 1 MiB) berlaku pada area data lexeme,
+# bukan pada ukuran total tsvector. Pesan/SQLSTATE error batas ini TIDAK berhasil diverifikasi.
+ tokens | karakter | lexeme | byte_tsvector_mentah 
+--------+----------+--------+----------------------
+ 104026 |   208051 | 104026 |              1248320
+(1 row)
+
