@@ -60,13 +60,58 @@ Terkunci sebagai test karakterisasi di `internal/article/postgres/fts_characteri
 
 **Cache in-process (`GET /articles`)**
 
-- TTL **5 detik**, kunci = (query ternormalisasi, nama author ternormalisasi, cursor, limit), eviksi LRU.
+- TTL **5 detik** (dihitung dari saat disimpan, tidak diperpanjang oleh hit), kunci = (query, author, limit, cursor)
+  dalam bentuk baku `ListInput.Canonical()`, eviksi LRU. **Penyempurnaan atas rumusan awal "ternormalisasi":** hanya
+  kesetaraan yang pasti benar yang dilebur (filter kosong atau hanya whitespace = tidak diberikan; limit bawaan = 20
+  eksplisit). Huruf besar/kecil dan spasi di dalam nilai TIDAK dinormalisasi di sisi Go, karena aturannya hanya didefinisikan
+  di database (`normalize_author_name`, konfigurasi FTS); dua definisi akan berselisih suatu hari. Kunci yang lebih halus
+  dari kesetaraan sebenarnya hanya menurunkan hit rate, sedangkan kunci yang lebih kasar menyajikan hasil yang salah.
+  Biayanya: "Sari" dan "SARI" memakai dua entri. Diuji di `TestListCacheKey`.
 - Kapasitas ganda: maksimum **512 entri** dan **64 MiB** total byte; respons di atas **1 MiB** tidak di-cache.
 - Alasan batas byte selain jumlah entri: respons bisa besar (lihat di atas), sehingga batas jumlah entri saja
   tidak membatasi memori. Pada ~230 baca/detik rata-rata (200.000 tulis/hari x 100 / 86.400 detik ≈ 231) dengan TTL
   5 detik, halaman panas jumlahnya sedikit; 512 entri cukup, dan permintaan unik tidak boleh mengusir yang panas
   tanpa batas, karena itu LRU.
 - Kebasian: artikel baru atau hasil edit bisa tertunda hingga 5 detik per instance (konsekuensi keputusan 10).
+  **Tidak ada invalidasi saat `POST`/`PATCH`** (dikonfirmasi pengguna: ikuti keputusan 10).
+
+**Perilaku yang diuji dan dipastikan (langkah 5)**
+
+| Pertanyaan | Jawaban | Bukti |
+|---|---|---|
+| Apa yang tampil setelah edit, di dalam TTL? | Snapshot lama **utuh**: body lama bersama `updated_at` lama, byte demi byte sama dengan respons yang disimpan. Tidak pernah campuran lama dan baru. | `TestHTTPCacheEditIsStaleWithinTTLAndFreshAfterExpiry`, smoke bagian 6 |
+| Setelah TTL habis (tepat 5,0 dtk)? | Dimuat ulang: body baru, `updated_at` = hasil PATCH, `created_at` tidak berubah, posisi dalam daftar tidak berubah. Edit kedua memajukan `updated_at` lagi. | idem |
+| Apakah kebasian berlaku untuk semua daftar? | Per kunci: kata yang belum pernah di-cache langsung segar; daftar yang sudah di-cache basi sampai TTL-nya habis. TTL dihitung per entri sejak disimpan. | idem |
+| Apakah respons `POST`/`PATCH` ikut di-cache? | Tidak. Hanya `GET /articles` berstatus 200; tulis tidak pernah dilayani dari cache. | `TestListCacheOnlyAppliesToListEndpoint` |
+| Apakah galat disimpan? | Tidak (400, 5xx, timeout, panic); permintaan yang sama setelah pulih dilayani nyata. | `TestListCacheDoesNotStoreErrors`, `TestErrorsAreNotCached` |
+| Jumlah entri | Maks 512, yang paling lama tidak dipakai dibuang (LRU); membaca entri memajukannya. | `TestMaxEntriesEvictsLeastRecentlyUsed`, `TestHTTPCacheCapacityLimits`, smoke bagian 8 (600 kunci: kunci pertama diusir, terakhir tersisa) |
+| Byte | Maks 64 MiB **terhitung** (nilai + kunci + 256); tidak pernah dilewati, diperiksa ulang dari struktur internal setelah tiap pengujian. Satu entri maks 1 MiB. | `TestMaxBytesCountsValueKeyAndOverhead`, `TestConcurrentStressKeepsInvariants`, `checkInvariants` |
+| Nilai di atas 1 MiB | Tetap dilayani, tidak disimpan (permintaan serentak tetap dilebur). Tepat 1 MiB disimpan. | `TestOversizeValueIsServedButNotStored`, `TestListCacheRespectsEntrySizeLimit` |
+| Berapa entri maksimum yang muat? | Entri 1 MiB hanya **63** yang muat di 64 MiB (kunci + 256 byte per entri membuat 64 melebihi batas). | `TestAccountedBytesVersusRealHeap` |
+| Singleflight | N permintaan serentak untuk kunci yang sama = **satu** pemuatan ke database; sisanya `SHARED` (menunggu) atau `HIT`. Kunci berbeda tidak saling menunggu. Ada pemeriksaan ulang di dalam flight untuk celah antara lookup dan masuk flight. | `TestSingleflightCollapsesConcurrentLoads`, `TestNoDuplicateLoadsUnderContention`, `TestHTTPCacheSingleflightWithRealDatabase`, smoke bagian 7 |
+| Pemanggil pertama membatalkan permintaan? | Pengikut tidak ikut gagal: pemuatan memakai konteks yang dilepas dari pembatalan (nilai konteks tetap ada), dibatasi `LoadTimeout` 10 dtk. Pemanggil yang batal langsung kembali; pemuatan tetap mengisi cache. | `TestLeaderCancellationDoesNotFailFollowers`, `TestCancelledCallerReturnsImmediately...` |
+| Loader panik? | Ditangkap menjadi `PanicError` (500 generik, stack di log). Wajib: loader berjalan di goroutine singleflight, di luar jangkauan recover middleware, sehingga tanpa ini satu panic mematikan seluruh proses. | `TestLoaderPanicBecomesErrorAndIsNotCached`, mutasi C12 |
+| Entri kedaluwarsa yang tidak pernah dibaca lagi? | Disapu paling sering sekali per TTL saat penyimpanan berikutnya, agar tidak menempati kapasitas tanpa batas. | `TestExpiredEntriesAreSweptWithoutBeingRead` |
+
+**Pengukuran memori (menjawab "belum diukur" di atas)**, `TestAccountedBytesVersusRealHeap`, heap sesudah GC dibanding byte terhitung:
+
+| Ukuran respons | Entri | Terhitung | Heap nyata | Nyata/terhitung |
+|---|---|---|---|---|
+| 1 KiB | 512 | 0,67 MiB | 0,64 MiB | 0,95 |
+| 20 KiB | 512 | 10,17 MiB | 10,14 MiB | 1,00 |
+| 32 KiB + 1 byte (pembulatan alokator terburuk) | 512 | 16,17 MiB | 20,14 MiB | **1,25** |
+| 125 KiB | 512 | 62,67 MiB | 64,14 MiB | 1,02 |
+| 1 MiB | 63 | 63,02 MiB | 63,02 MiB | 1,00 |
+
+Kesimpulan: overhead tetap sungguhan sekitar 220 byte per entri, di bawah asumsi 256. Untuk objek besar alokator Go
+membulatkan ke kelas ukuran atau halaman 8 KiB, sehingga heap nyata bisa sampai **~1,25x** byte terhitung. Jadi batas
+64 MiB berarti **sekitar 80 MiB heap hidup pada kasus terburuk**, ditambah respons yang sedang diproses (tidak
+dihitung) dan ruang GC (RSS proses bisa lebih tinggi lagi, bergantung `GOGC`; belum diukur). Test menjaga batas atas 1,30x
+dan batas bawah 0,85x. Angka 256 dipertahankan karena akuntansi sengaja dibuat sederhana dan terjelaskan.
+
+**Hal yang sengaja belum ada:** pembatalan cache oleh klien (`Cache-Control: no-cache`), endpoint metrik (angka
+`Stats()` hanya bisa dibaca di test; di server terlihat lewat header `X-Cache`), dan cache bersama antar instance
+(keputusan 10: tanpa Redis; setiap instance punya cache sendiri, jadi kebasian maksimum tetap 5 dtk per instance).
 
 ## Karakter vs byte
 
@@ -98,7 +143,8 @@ Catatan:
 - **Byte terhitung** per entri = panjang JSON respons + panjang kunci + 256 byte (perkiraan overhead struct, node LRU,
   dan entri map). Batas 64 MiB berlaku pada jumlah byte terhitung ini.
 - **Tidak dihitung:** respons yang sedang diproses (singleflight, sementara), buffer driver dan database, serta heap
-  Go lainnya. Pemakaian memori proses sebenarnya bisa lebih tinggi dari 64 MiB. Belum diukur; ditinjau di langkah 5 dan 6.
+  Go lainnya. Pemakaian memori proses sebenarnya bisa lebih tinggi dari 64 MiB. **Sudah diukur di langkah 5:** heap hidup
+  paling banyak ~1,25x byte terhitung (lihat "Pengukuran memori" di atas); RSS proses belum diukur.
 - Dua batas berlaku sekaligus (512 entri dan 64 MiB terhitung). Setelah penambahan, entri paling lama tidak dipakai
   (LRU) dibuang sampai keduanya terpenuhi.
 - Konsekuensi: entri di atas 1 MiB tidak disimpan. Dengan 50 item per halaman, halaman yang rata-rata body-nya di atas
@@ -201,4 +247,9 @@ keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs
 | `docs/evidence/04-mutation-check.txt` | Uji mutasi pada adapter: empat kerusakan sengaja, semua digagalkan test (setelah test urutan diperkuat) |
 | `docs/evidence/05-test-integration-http.log` | Output `make test-integration` penuh setelah handler HTTP ditambahkan |
 | `docs/evidence/05-http-mutation-check.txt` | Sepuluh mutasi pada lapisan HTTP, semua tertangkap |
-| `docs/evidence/05-http-live-transcript.txt` | Transkrip `scripts/http-smoke.sh` terhadap container sungguhan (38 pemeriksaan: validasi, pagination, filter author senama, edit tanpa mengubah created_at) |
+| `docs/evidence/05-http-live-transcript.txt` | (dihapus dari berkas kerja; ada di riwayat git) transkrip sebelum cache ada; digantikan 06 |
+| `docs/evidence/06-cache-test-race.log` | Test paket cache dengan `-race`, termasuk pengukuran heap nyata vs byte terhitung |
+| `docs/evidence/06-cache-mutation-check.txt` | Empat belas mutasi pada cache (TTL, kapasitas, LRU, singleflight, panic); C12 dan C14 dicatat beserta kesalahan percobaan pertama |
+| `docs/evidence/06-http-cache-mutation-check.txt` | Delapan mutasi pada penyambungan cache di handler (kunci, header); K6 dan cacat test acak dicatat |
+| `docs/evidence/06-test-integration.log` | `make test-integration` penuh setelah cache ditambahkan |
+| `docs/evidence/06-http-live-transcript.txt` | Transkrip `scripts/http-smoke.sh` pada container sungguhan (56 pemeriksaan): edit basi di dalam TTL dan segar sesudahnya, singleflight 30 serentak, kapasitas 512 entri |

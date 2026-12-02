@@ -41,6 +41,21 @@ detik (hingga mikrodetik). `author.name` dikembalikan **apa adanya** seperti ter
 
 `X-Request-Id` dipakai ulang bila klien mengirim nilai yang wajar (`[A-Za-z0-9._-]{1,64}`); jika tidak, dibuat server.
 
+## Cache `GET /articles`
+
+Respons 200 disimpan **di memori proses** selama **5 detik** (dihitung dari saat disimpan), per kombinasi
+(`query`, `author`, `limit`, `cursor`). Header `X-Cache` pada `GET /articles` yang sukses: `MISS` (dimuat dari database),
+`HIT` (dari cache), `SHARED` (menunggu pemuatan permintaan serentak lain; satu pemuatan untuk semuanya).
+
+- **Tidak ada invalidasi.** Artikel baru atau hasil `PATCH` bisa belum terlihat di daftar sampai 5 detik. Selama itu daftar
+  yang sudah di-cache menampilkan snapshot lama **utuh** (body lama beserta `updated_at` lama, tidak pernah campuran);
+  setelah itu body baru, `updated_at` baru, `created_at` tidak berubah, dan posisi dalam daftar tidak berubah.
+- Respons `POST` dan `PATCH` selalu segar dan tidak pernah dari cache. Galat tidak pernah di-cache.
+- Batas: 512 entri, 64 MiB byte terhitung, 1 MiB per respons (lebih besar tetap dilayani, tidak disimpan). Entri yang paling
+  lama tidak dipakai dibuang lebih dulu.
+- Setiap instance punya cache sendiri. `ARTICLE_CACHE_TTL=0` mematikan cache (tidak ada header `X-Cache`).
+- Kunci memakai nilai parameter apa adanya: `?query=Pajak` dan `?query=pajak` hasilnya sama tetapi memakai dua entri.
+
 ## Batas
 
 Satuan **karakter** untuk title (255), body (100.000), query/author (200); satuan **byte** hanya untuk body HTTP (2 MiB).
