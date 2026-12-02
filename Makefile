@@ -6,7 +6,7 @@ GO       := scripts/go.sh
 DB_PORT  ?= 9432
 DB_DSN   ?= postgres://article:article@127.0.0.1:$(DB_PORT)/article?sslmode=disable
 
-.PHONY: up down run smoke migrate fmt vet test test-integration
+.PHONY: up down run smoke migrate seed-bench explain-suite fmt vet test test-integration
 
 up:
 	docker compose up -d --wait db
@@ -19,6 +19,13 @@ run:
 	docker compose up -d --build --wait app
 
 # Verifikasi layanan yang berjalan lewat HTTP (butuh `make run`); transkrip ke docs/evidence.
+# Database bukti query plan (1.000.000 artikel) di container db; lihat scripts/seed-bench.sh dan docs/query-plans.md.
+seed-bench: up
+	scripts/seed-bench.sh
+
+explain-suite:
+	python3 -I scripts/explain-suite.py required
+
 smoke:
 	scripts/http-smoke.sh
 
