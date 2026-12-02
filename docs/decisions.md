@@ -281,3 +281,9 @@ keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs
 | `docs/evidence/08-crosscheck-1m.txt` | 135 pemeriksaan id halaman 1 dan 2: query lama vs alur baru pada 1.000.000 artikel, semua identik |
 | `docs/evidence/08-list-paths-mutation.txt` | 11 mutasi pada jalur ListArticles, semua tertangkap |
 | `docs/evidence/08-test-integration.log` | `make test-integration` penuh setelah perbaikan: 0 gagal, 0 skip |
+| `docs/evidence/09-multiterm.{md,jsonl}` | Keyword multi-kata: 16 keyword x 3 author, lama vs sekarang, id identik 82/82 halaman (rincian: `docs/followup-experiments.md` bagian 2) |
+| `docs/evidence/10-old-common.{md,jsonl}` | Kata umum yang hanya ada di artikel lama (`article_bench_old`): alur baru lebih lambat dari query lama (bagian 1) |
+| `docs/evidence/11-burst*.{jsonl,txt}` | Burst HTTP, cache hidup vs mati, permintaan identik dan beragam; jumlah URL berbeda yang sebenarnya (bagian 3) |
+| `docs/evidence/12-*` | Pengungkit sisi database (`random_page_cost=1.1`), jendela gabungan, HTTP dengan DSN (bagian 5) |
+| `docs/evidence/13-final-test-integration.log` | `make test-integration` penuh sebelum README: 0 gagal, 0 skip |
+| `docs/evidence/14-*` | Perbaikan `make test` tanpa DSN: log tanpa DSN, `make test-integration` ulang, dan uji mutasi penjaga pemeriksaan jalur |

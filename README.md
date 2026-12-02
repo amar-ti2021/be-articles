@@ -15,8 +15,8 @@ Butuh Docker. Go dijalankan di container terpin (`scripts/go.sh`), jadi Go tidak
 | `make test-integration` | Semua test dengan Postgres sungguhan; **gagal bila ada test yang dilewati** |
 | `make seed-bench` | Isi database `article_bench` dengan 1.000.000 artikel (bahan query plan) |
 
-Hasil validasi terakhir: `make fmt`, `make vet` bersih; `make test-integration` 0 gagal, 0 dilewati, 6 paket `ok`
-(`docs/evidence/13-final-test-integration.log`). Kontrak API: `docs/api.md`.
+Hasil validasi terakhir: `make fmt`, `make vet` bersih; `make test` tanpa DSN lolos (test database dilewati, `docs/evidence/14-make-test-no-dsn.txt`); `make test-integration` dengan DSN: 373 lolos, 0 gagal, 0 dilewati,
+6 paket `ok` (`docs/evidence/14-test-integration-after-guard-fix.log`). Pemeriksaan bahwa setiap jalur query daftar benar-benar dijalankan hanya berlaku saat database ada, dan wajib gagal bila database wajib tetapi tidak dipakai (`docs/evidence/14-list-paths-guard-mutation.txt`). Kontrak API: `docs/api.md`.
 
 ## Keputusan utama
 
@@ -71,6 +71,7 @@ Empat query wajib; semua mengembalikan 21 baris (limit 20 + 1), waktu *Execution
 
 Matriks 85 kombinasi keyword x author: terburuk 2.582 ms menjadi 79 ms; kombinasi di atas 100 ms 29 menjadi 0; daftar id identik pada 135 dari 135 pemeriksaan terhadap query lama.
 **Tidak semuanya membaik:** sembilan kombinasi lebih lambat 8-18 ms (`docs/query-plans.md`).
+Keyword multi-kata diukur terpisah (16 keyword x 3 author, `docs/followup-experiments.md` bagian 2, `docs/evidence/09-multiterm.md`): id identik pada 82 dari 82 halaman, terburuk 2.612 menjadi 65 ms, tetapi 13 dari 48 kombinasi lebih lambat (terbesar +16 ms).
 
 Perbaikan yang diterapkan (`internal/article/postgres/list.go`): `LATERAL` per author untuk daftar tanpa keyword; untuk keyword, saring pada 5.000 artikel terbaru dan jatuh ke GIN hanya bila jendela tidak penuh dan masih ada kandidat di luarnya.
 Ukuran jendela 5.000 adalah hasil pengukuran pada data sintetis, bukan konstanta universal.

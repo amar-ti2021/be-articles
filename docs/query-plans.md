@@ -177,4 +177,5 @@ Plan Q2 sekarang: `Nested Loop` -> `Limit` -> `Sort` (42 baris) -> `Index Scan a
 - Satu mesin, CPU `powersave`, Postgres tanpa penyetelan; waktu absolut bukan klaim kinerja produksi.
 - "Dingin" hanya untuk `shared_buffers` (lihat atas).
 - Teks sintetis: distribusi kata Zipf dan frekuensi token terkendali, tetapi bukan korpus nyata; kemiripan dengan data produksi tidak diklaim.
-- Matriks memakai kata tunggal. Query multi-kata (AND) tidak diukur di sini.
+- Matriks di dokumen ini memakai kata tunggal. **Query multi-kata (AND) diukur terpisah** di `docs/followup-experiments.md` bagian 2 (bukti `docs/evidence/09-multiterm.{md,jsonl}`): 16 keyword x 3 author = 48 kombinasi,
+  id halaman 1 dan 2 identik dengan query lama pada 82 dari 82 halaman, kasus terburuk 2.612 menjadi 65 ms, 26 kombinasi lebih cepat dan **13 lebih lambat** lebih dari 3 ms (terbesar +16 ms).
