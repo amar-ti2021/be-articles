@@ -1,0 +1,16 @@
+# Uji mutasi jalur ListArticles (langkah 6)
+# Setiap baris: kode dirusak sementara, TestListPath* dijalankan, berkas dipulihkan dan dibandingkan dengan cmp (identik).
+
+L1 jendela dianggap cukup walau hasil < limit: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (4.88s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (1.58s)
+L2 jendela tidak pernah dianggap habis (selalu GIN): TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (10.27s) ; --- FAIL: TestListPathSelection (0.22s)
+L3 jendela selalu dianggap habis (GIN tak pernah jalan): TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (4.95s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (1.62s)
+L4 gabungan per-author tanpa LIMIT akhir: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (5.27s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (1.69s)
+L6 GIN mengabaikan kursor: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (4.95s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (1.61s)
+L7 GIN mengabaikan filter author: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (5.35s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (1.75s)
+L9 tie-breaker id dihapus pada jalur terbaru: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (7.61s) ; --- FAIL: TestListPathsMatchReferenceQuery/tanpa_index_scan_(seqscan+bitmap) (0.23s)
+L10 GIN memotong sebelum mengurutkan (urutan tak terjamin): TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (5.57s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (1.84s)
+L11 probe jendela memakai ukuran limit, bukan jendela: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (9.56s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (3.16s)
+L5 top-k per author tanpa ORDER BY di dalam LATERAL: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (0.99s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (0.31s)
+L8 jalur terbaru/jendela mengabaikan kursor: TERTANGKAP  | --- FAIL: TestListPathsMatchReferenceQuery (0.64s) ; --- FAIL: TestListPathsMatchReferenceQuery/planner_bawaan (0.21s)
+
+pemulihan list.go: identik dengan versi sebelum mutasi (diverifikasi cmp)

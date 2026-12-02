@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -15,14 +14,34 @@ import (
 
 // Store mengimplementasikan article.ArticleStore di atas Postgres.
 type Store struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	window int
+
+	// trace dipanggil dengan nama jalur yang dipakai ListArticles. Hanya diisi test, untuk memastikan setiap jalur teruji.
+	trace func(path string)
 }
 
 var _ article.ArticleStore = (*Store)(nil)
 
+// Option mengubah perilaku Store.
+type Option func(*Store)
+
+// WithKeywordWindow mengatur ukuran jendela pencarian keyword (jumlah artikel terbaru yang diperiksa dulu). Lihat list.go.
+func WithKeywordWindow(rows int) Option {
+	return func(s *Store) {
+		if rows > 0 {
+			s.window = rows
+		}
+	}
+}
+
 // NewStore membuat Store dari pool yang dibuat NewPool.
-func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool}
+func NewStore(pool *pgxpool.Pool, opts ...Option) *Store {
+	s := &Store{pool: pool, window: DefaultKeywordWindow}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
 
 const (
@@ -78,73 +97,6 @@ FROM a JOIN authors au ON au.id = a.author_id`
 		return article.Article{}, fmt.Errorf("mengedit artikel: %w", err)
 	}
 	return got, nil
-}
-
-// ListArticles mengambil satu halaman memakai keyset pada (created_at DESC, id DESC).
-func (s *Store) ListArticles(ctx context.Context, c article.ListCriteria) (article.Page, error) {
-	var (
-		args  []any
-		where []string
-	)
-	arg := func(v any) string {
-		args = append(args, v)
-		return fmt.Sprintf("$%d", len(args))
-	}
-
-	if c.Keyword != "" {
-		// Keyword yang tidak mengandung kata sama sekali (mis. hanya NBSP) tidak bisa cocok dengan apa pun.
-		terms := strings.Fields(c.Keyword)
-		if len(terms) == 0 {
-			return article.Page{}, nil
-		}
-		tsq, err := s.buildTSQuery(ctx, terms)
-		if err != nil {
-			return article.Page{}, err
-		}
-		if tsq == nil { // semua kata tidak menghasilkan lexeme: hasil kosong
-			return article.Page{}, nil
-		}
-		where = append(where, "a.search_tsv @@ "+arg(*tsq)+"::text::tsquery")
-	}
-	if c.AuthorName != "" {
-		where = append(where, "a.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name("+arg(c.AuthorName)+"::text))")
-	}
-	if c.After != nil {
-		where = append(where, "(a.created_at, a.id) < ("+arg(c.After.CreatedAt)+"::timestamptz, "+arg(c.After.ID)+"::uuid)")
-	}
-
-	q := "SELECT " + articleColumns + "\nFROM articles a JOIN authors au ON au.id = a.author_id"
-	if len(where) > 0 {
-		q += "\nWHERE " + strings.Join(where, "\n  AND ")
-	}
-	// Meminta satu baris lebih untuk mengetahui apakah ada halaman berikutnya tanpa COUNT.
-	q += "\nORDER BY a.created_at DESC, a.id DESC\nLIMIT " + arg(c.Limit+1)
-
-	rows, err := s.pool.Query(ctx, q, args...)
-	if err != nil {
-		return article.Page{}, fmt.Errorf("mengambil daftar artikel: %w", err)
-	}
-	defer rows.Close()
-
-	items := make([]article.Article, 0, c.Limit+1)
-	for rows.Next() {
-		a, err := scanArticle(rows)
-		if err != nil {
-			return article.Page{}, fmt.Errorf("membaca artikel: %w", err)
-		}
-		items = append(items, a)
-	}
-	if err := rows.Err(); err != nil {
-		return article.Page{}, fmt.Errorf("membaca daftar artikel: %w", err)
-	}
-
-	page := article.Page{Items: items}
-	if len(items) > c.Limit {
-		page.Items = items[:c.Limit]
-		last := page.Items[c.Limit-1]
-		page.Next = &article.Cursor{CreatedAt: last.CreatedAt, ID: last.ID}
-	}
-	return page, nil
 }
 
 // buildTSQuery membangun tsquery dari kata-kata keyword dan mengembalikannya sebagai teks, atau nil bila tidak ada
