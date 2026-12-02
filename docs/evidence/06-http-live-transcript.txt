@@ -1,0 +1,214 @@
+# Verifikasi HTTP terhadap http://127.0.0.1:9080   (penanda eksekusi: b2c632ab1c59)   2026-12-02T17:28:06Z
+
+## 0. Kesiapan
+
+$ GET /healthz
+< 200
+{"status":"ok"}
+  OK   healthz 200
+
+## 1. Menyiapkan dua author BERNAMA SAMA dan satu author lain (langsung di database)
+author 1 = b6b4fc3b-993e-43bb-a523-d3eb2d162d92   (nama: Penulis b2c632ab1c59)
+author 2 = 1ff22a75-f62d-4ba8-81f6-8b675e16e02b   (nama sama setelah normalisasi: huruf besar + spasi tepi)
+author 3 = bc49f92d-a087-4c9c-83c7-52eac8b4beff
+
+## 2. POST /articles valid
+
+$ POST /articles   [body: {"author_id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","title":"  Laporan pajak b2c632ab1c59  ","body":"Pemerinta]
+< 201
+{"id":"01a237cc-a312-73a0-a015-24f9e56b3052","author":{"id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","name":"Penulis b2c632ab1c59"},"title":"Laporan pajak b2c632ab1c59","body":"Pemerintah membahas pajakb2c632ab1c59 penghasilan 😀","created_at":"2026-12-02T17:28:07.698594Z","updated_at":"2026-12-02T17:28:07.698594Z"}
+  OK   status 201
+  OK   title dipangkas
+  OK   created_at == updated_at pada artikel baru
+
+## 3. Validasi
+
+$ POST /articles   [body: {"author_id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","title":"   ","body":"x"}]
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"title","code":"required","message":"title is required"}],"request_id":"3ad19de7-3b26-4034-8698-849ae6113db2"}}
+  OK   title kosong -> 400
+
+$ POST /articles   [body: {"author_id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","title":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"title","code":"too_long","message":"title must be at most 255 characters (got 256)"}],"request_id":"7874e0d7-ed88-4ce2-83bb-65ff248228c2"}}
+  OK   title 256 karakter -> 400
+
+$ POST /articles   [body: {"author_id":"00000000-0000-7000-8000-000000000001","title":"t","body":"x"}]
+< 422
+{"error":{"code":"author_not_found","message":"author does not exist","details":[{"field":"author_id","code":"not_found","message":"no author with this id"}],"request_id":"aaeb16b7-15ad-4b38-ae49-c7436c0a1571"}}
+  OK   author tidak ada -> 422
+
+$ POST /articles   [body: {"author_id":"bukan-uuid","title":"t","body":"x"}]
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"author_id","code":"invalid_format","message":"must be a UUID in the form xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"}],"request_id":"04cbc74c-c383-4cd3-801e-c9b456688f33"}}
+  OK   author_id bukan UUID -> 400
+
+$ POST /articles   [body: {"title":]
+< 400
+{"error":{"code":"invalid_json","message":"request body is not valid JSON","request_id":"b1357bff-3365-40e8-bb7d-7bf6fe656c24"}}
+  OK   JSON rusak -> 400
+
+$ POST /articles   [body: {"author_id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","title":"t","body":"x","judul":"y"}]
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"judul","code":"unknown_field","message":"unknown field"}],"request_id":"40e88c64-65e6-467c-b171-cbf80314fd8a"}}
+  OK   field tak dikenal -> 400
+
+$ POST /articles  [Content-Type: text/plain]
+< 415
+  OK   bukan JSON -> 415
+
+$ GET /articles?limit=0
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"limit","code":"out_of_range","message":"limit must be between 1 and 50"}],"request_id":"f642d2fd-775f-4a40-91f6-12df0c09ce41"}}
+  OK   limit=0 -> 400
+
+$ GET /articles?limit=51
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"limit","code":"out_of_range","message":"limit must be between 1 and 50"}],"request_id":"38ff6740-b0ad-4d87-a988-e2029b80bbe3"}}
+  OK   limit=51 -> 400
+
+$ GET /articles?limit=abc
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"limit","code":"invalid_format","message":"must be an integer"}],"request_id":"a641107c-b7c9-48f6-9a6c-8483debb13d9"}}
+  OK   limit=abc -> 400
+
+$ GET /articles?cursor=palsu
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"cursor","code":"invalid_cursor","message":"cursor is invalid; start again from the first page"}],"request_id":"2ffd6021-ab8b-4d5c-b5a4-7c305c94c265"}}
+  OK   cursor palsu -> 400
+
+$ DELETE /articles
+< 405
+{"error":{"code":"method_not_allowed","message":"method not allowed; use GET, POST","request_id":"75d66b92-6cef-4291-aec1-32d09282fe9e"}}
+  OK   DELETE -> 405
+
+$ PATCH /articles/00000000-0000-7000-8000-000000000001   [body: {"title":"x"}]
+< 404
+{"error":{"code":"article_not_found","message":"article does not exist","request_id":"0c3b16a9-0c1a-45ac-adb9-f1dafcca6b4f"}}
+  OK   PATCH artikel tak ada -> 404
+
+$ PATCH /articles/01a237cc-a312-73a0-a015-24f9e56b3052   [body: {}]
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"code":"required","message":"at least one of title or body is required"}],"request_id":"ca77f534-aece-4081-8f51-aac040bf5b11"}}
+  OK   PATCH tanpa field -> 400
+
+$ PATCH /articles/01a237cc-a312-73a0-a015-24f9e56b3052   [body: {"title":null}]
+< 400
+{"error":{"code":"validation_failed","message":"request is invalid","details":[{"field":"title","code":"invalid_type","message":"must be a string; omit the field to leave it unchanged"}],"request_id":"071a9ff7-b89b-42c0-b37e-bd42151a9bbf"}}
+  OK   PATCH title:null -> 400
+
+## 4. Pagination: 6 artikel tambahan, semua memuat kata penanda 'halamanb2c632ab1c59' (total 6)
+
+$ GET /articles?query=halamanb2c632ab1c59&limit=4
+< 200   [X-Cache: MISS]
+{"items":[{"id":"01a237cc-a516-7028-964e-3a67d46c3581","author":{"id":"1ff22a75-f62d-4ba8-81f6-8b675e16e02b","name":"  PENULIS B2C632AB1C59  "},"title":"Berita 6","body":"isi halamanb2c632ab1c59 nomor 6","created_at":"2026-12-02T17:28:08.214163Z","updated_at":"2026-12-02T17:28:08.214163Z"},{"id":"01a237cc-a4f9-7ae1-899b-e25a6d2a
+  OK   halaman 1 status 200
+
+$ GET /articles?query=halamanb2c632ab1c59&limit=4&cursor=djEuMTc5NjIzMjQ4ODEyOTcxOC4wMWEyMzdjYy1hNGMxLTc4ZGEtYWVlYS05YTcxMTg5NDNmYTQ
+< 200   [X-Cache: MISS]
+{"items":[{"id":"01a237cc-a4a6-74c2-a147-d28d68e320de","author":{"id":"1ff22a75-f62d-4ba8-81f6-8b675e16e02b","name":"  PENULIS B2C632AB1C59  "},"title":"Berita 2","body":"isi halamanb2c632ab1c59 nomor 2","created_at":"2026-12-02T17:28:08.102452Z","updated_at":"2026-12-02T17:28:08.102452Z"},{"id":"01a237cc-a48a-759d-857f-915faf96
+  OK   halaman 2 status 200
+  OK   jumlah halaman (6 artikel, limit 4)
+  OK   urutan terbaru dulu, tanpa duplikat/terlewat
+
+## 5. Filter author (dua author bernama sama) dan kombinasi dengan query
+
+$ GET /articles?author=Penulis%20b2c632ab1c59&limit=50
+< 200   [X-Cache: MISS]
+{"items":[{"id":"01a237cc-a516-7028-964e-3a67d46c3581","author":{"id":"1ff22a75-f62d-4ba8-81f6-8b675e16e02b","name":"  PENULIS B2C632AB1C59  "},"title":"Berita 6","body":"isi halamanb2c632ab1c59 nomor 6","created_at":"2026-12-02T17:28:08.214163Z","updated_at":"2026-12-02T17:28:08.214163Z"},{"id":"01a237cc-a4f9-7ae1-899b-e25a6d2a
+  OK   author = Penulis b2c632ab1c59 -> 7 artikel dari DUA author
+  OK   kedua author.id muncul
+
+$ GET /articles?author=%20%20PENULIS%20B2C632AB1C59%20&query=pajakb2c632ab1c59
+< 200   [X-Cache: MISS]
+{"items":[{"id":"01a237cc-a312-73a0-a015-24f9e56b3052","author":{"id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","name":"Penulis b2c632ab1c59"},"title":"Laporan pajak b2c632ab1c59","body":"Pemerintah membahas pajakb2c632ab1c59 penghasilan 😀","created_at":"2026-12-02T17:28:07.698594Z","updated_at":"2026-12-02T17:28:07.698594Z"}],"
+  OK   huruf besar + spasi tepi + query -> 1 artikel
+
+$ GET /articles?author=Lain%20b2c632ab1c59
+< 200   [X-Cache: MISS]
+{"items":[],"next_cursor":null}
+  OK   author lain tanpa artikel -> kosong
+
+## 6. Edit + cache (TTL 5 dtk, tanpa invalidasi): basi di dalam jendela, segar setelah kedaluwarsa
+
+$ GET /articles?query=pajakb2c632ab1c59
+< 200   [X-Cache: MISS]
+{"items":[{"id":"01a237cc-a312-73a0-a015-24f9e56b3052","author":{"id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","name":"Penulis b2c632ab1c59"},"title":"Laporan pajak b2c632ab1c59","body":"Pemerintah membahas pajakb2c632ab1c59 penghasilan 😀","created_at":"2026-12-02T17:28:07.698594Z","updated_at":"2026-12-02T17:28:07.698594Z"}],"
+  OK   t=0: kata lama ditemukan
+  OK   t=0: dimuat dari database (MISS)
+  OK   artikel belum diedit: updated_at == created_at
+
+$ GET /articles?author=Penulis%20b2c632ab1c59&limit=50
+< 200   [X-Cache: HIT]
+{"items":[{"id":"01a237cc-a516-7028-964e-3a67d46c3581","author":{"id":"1ff22a75-f62d-4ba8-81f6-8b675e16e02b","name":"  PENULIS B2C632AB1C59  "},"title":"Berita 6","body":"isi halamanb2c632ab1c59 nomor 6","created_at":"2026-12-02T17:28:08.214163Z","updated_at":"2026-12-02T17:28:08.214163Z"},{"id":"01a237cc-a4f9-7ae1-899b-e25a6d2a
+  OK   t=0: daftar author tersedia (MISS, atau HIT dari bagian 5)
+
+$ PATCH /articles/01a237cc-a312-73a0-a015-24f9e56b3052   [body: {"body":"Sekarang membahas berasb2c632ab1c59 dan kebijakan pangan"}]
+< 200
+{"id":"01a237cc-a312-73a0-a015-24f9e56b3052","author":{"id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","name":"Penulis b2c632ab1c59"},"title":"Laporan pajak b2c632ab1c59","body":"Sekarang membahas berasb2c632ab1c59 dan kebijakan pangan","created_at":"2026-12-02T17:28:07.698594Z","updated_at":"2026-12-02T17:28:08.49118Z"}
+  OK   PATCH 200 (respons PATCH selalu segar, tanpa X-Cache)
+  OK   PATCH tanpa header X-Cache
+  OK   created_at TIDAK berubah
+  OK   updated_at berubah dan lebih baru dari created_at
+  OK   title tidak berubah
+--- di dalam jendela TTL (beberapa ms setelah t=0): snapshot lama utuh
+
+$ GET /articles?query=pajakb2c632ab1c59
+< 200   [X-Cache: HIT]
+{"items":[{"id":"01a237cc-a312-73a0-a015-24f9e56b3052","author":{"id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","name":"Penulis b2c632ab1c59"},"title":"Laporan pajak b2c632ab1c59","body":"Pemerintah membahas pajakb2c632ab1c59 penghasilan 😀","created_at":"2026-12-02T17:28:07.698594Z","updated_at":"2026-12-02T17:28:07.698594Z"}],"
+  OK   di dalam TTL: dilayani dari cache (HIT)
+  OK   di dalam TTL: kata lama MASIH ditemukan (basi, sesuai keputusan 10)
+  OK   di dalam TTL: updated_at LAMA tampil bersama body lama (snapshot konsisten)
+
+$ GET /articles?author=Penulis%20b2c632ab1c59&limit=50
+< 200   [X-Cache: HIT]
+{"items":[{"id":"01a237cc-a516-7028-964e-3a67d46c3581","author":{"id":"1ff22a75-f62d-4ba8-81f6-8b675e16e02b","name":"  PENULIS B2C632AB1C59  "},"title":"Berita 6","body":"isi halamanb2c632ab1c59 nomor 6","created_at":"2026-12-02T17:28:08.214163Z","updated_at":"2026-12-02T17:28:08.214163Z"},{"id":"01a237cc-a4f9-7ae1-899b-e25a6d2a
+  OK   di dalam TTL: daftar author identik dengan sebelum edit
+
+$ GET /articles?query=berasb2c632ab1c59
+< 200   [X-Cache: MISS]
+{"items":[{"id":"01a237cc-a312-73a0-a015-24f9e56b3052","author":{"id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","name":"Penulis b2c632ab1c59"},"title":"Laporan pajak b2c632ab1c59","body":"Sekarang membahas berasb2c632ab1c59 dan kebijakan pangan","created_at":"2026-12-02T17:28:07.698594Z","updated_at":"2026-12-02T17:28:08.49118Z"}],
+  OK   kunci yang belum pernah di-cache langsung segar (MISS)
+  OK   kunci baru menampilkan hasil edit
+--- menunggu TTL habis (5,3 dtk sejak t=0)
+
+$ GET /articles?query=pajakb2c632ab1c59
+< 200   [X-Cache: MISS]
+{"items":[],"next_cursor":null}
+  OK   setelah TTL: dimuat ulang (MISS)
+  OK   setelah TTL: kata lama TIDAK ditemukan lagi
+
+$ GET /articles?author=Penulis%20b2c632ab1c59&limit=50
+< 200   [X-Cache: MISS]
+{"items":[{"id":"01a237cc-a516-7028-964e-3a67d46c3581","author":{"id":"1ff22a75-f62d-4ba8-81f6-8b675e16e02b","name":"  PENULIS B2C632AB1C59  "},"title":"Berita 6","body":"isi halamanb2c632ab1c59 nomor 6","created_at":"2026-12-02T17:28:08.214163Z","updated_at":"2026-12-02T17:28:08.214163Z"},{"id":"01a237cc-a4f9-7ae1-899b-e25a6d2a
+  OK   setelah TTL: daftar author dimuat ulang (MISS)
+  OK   setelah TTL: created_at TETAP
+  OK   setelah TTL: updated_at = hasil PATCH
+  OK   setelah TTL: body baru tampil
+  OK   setelah TTL: posisi dalam daftar tidak berubah (indeks 6)
+
+$ PATCH /articles/01a237cc-a312-73a0-a015-24f9e56b3052   [body: {"title":"Panen raya b2c632ab1c59"}]
+< 200
+{"id":"01a237cc-a312-73a0-a015-24f9e56b3052","author":{"id":"b6b4fc3b-993e-43bb-a523-d3eb2d162d92","name":"Penulis b2c632ab1c59"},"title":"Panen raya b2c632ab1c59","body":"Sekarang membahas berasb2c632ab1c59 dan kebijakan pangan","created_at":"2026-12-02T17:28:07.698594Z","updated_at":"2026-12-02T17:28:14.013741Z"}
+  OK   edit title 200
+  OK   edit kedua: updated_at maju lagi
+  OK   edit kedua: created_at tetap
+
+## 7. Singleflight: 30 permintaan SERENTAK untuk kunci yang belum di-cache
+distribusi X-Cache:  28 HIT; 1 MISS; 1 SHARED
+  OK   tepat satu permintaan yang memuat (MISS); sisanya SHARED atau HIT
+  OK   30 respons seluruhnya berlabel
+
+## 8. Kapasitas 512 entri (LRU): 600 kunci berbeda dalam jendela TTL yang sama
+
+$ GET /articles?query=kapb2c632ab1c59x599
+< 200   [X-Cache: HIT]
+{"items":[],"next_cursor":null}
+  OK   kunci terakhir masih di cache (HIT)
+
+$ GET /articles?query=kapb2c632ab1c59x0
+< 200   [X-Cache: MISS]
+{"items":[],"next_cursor":null}
+  OK   kunci paling awal sudah diusir LRU (MISS)
+
+# HASIL: SEMUA PEMERIKSAAN LOLOS

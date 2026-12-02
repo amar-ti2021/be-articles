@@ -12,15 +12,18 @@ NAME="Penulis ${RUN}"
 FAIL=0
 BODY=""; CODE=""
 
-req() { # method path [json-body]   -> mengisi CODE dan BODY, mencetak transkrip
+HDRS="$(mktemp)"; trap 'rm -f "$HDRS"' EXIT
+XC=""
+req() { # method path [json-body]   -> mengisi CODE, BODY, XC (header X-Cache), mencetak transkrip
   local method="$1" path="$2" data="${3:-}" out
   if [ -n "$data" ]; then
-    out="$(curl -sS -X "$method" -H 'Content-Type: application/json' --data-binary "$data" -w '\n%{http_code}' "$BASE$path")"
+    out="$(curl -sS -D "$HDRS" -X "$method" -H 'Content-Type: application/json' --data-binary "$data" -w '\n%{http_code}' "$BASE$path")"
   else
-    out="$(curl -sS -X "$method" -w '\n%{http_code}' "$BASE$path")"
+    out="$(curl -sS -D "$HDRS" -X "$method" -w '\n%{http_code}' "$BASE$path")"
   fi
   CODE="${out##*$'\n'}"; BODY="${out%$'\n'*}"
-  printf '\n$ %s %s%s\n< %s\n' "$method" "$path" "${data:+   [body: ${data:0:110}]}" "$CODE"
+  XC="$(grep -i '^x-cache:' "$HDRS" | tr -d '\r' | awk '{print $2}' || true)"
+  printf '\n$ %s %s%s\n< %s%s\n' "$method" "$path" "${data:+   [body: ${data:0:110}]}" "$CODE" "${XC:+   [X-Cache: $XC]}"
   printf '%s\n' "$BODY" | jq -c . 2>/dev/null | cut -c1-330 || printf '%s\n' "$BODY" | cut -c1-330
 }
 check() { # deskripsi aktual diharapkan
@@ -92,21 +95,61 @@ req GET "/articles?author=$(printf '  %s ' "$(echo "$NAME" | tr 'a-z' 'A-Z')" | 
 check "huruf besar + spasi tepi + query -> 1 artikel" "$(jqs '.items|length')" 1
 req GET "/articles?author=Lain%20$RUN"; check "author lain tanpa artikel -> kosong" "$(jqs '.items|length')" 0
 
-echo; echo "## 6. Edit memperbarui hasil pencarian tanpa mengubah created_at"
-req GET "/articles?query=pajak$RUN"; check "sebelum edit: 'pajak$RUN' ditemukan" "$(jqs '.items|length')" 1
-POS_BEFORE="$(curl -sS "$BASE/articles?author=$(printf '%s' "$NAME" | jq -sRr @uri)&limit=50" | jq -r --arg id "$ID" '[.items[].id]|index($id)')"
+echo; echo "## 6. Edit + cache (TTL 5 dtk, tanpa invalidasi): basi di dalam jendela, segar setelah kedaluwarsa"
+AUTH_Q="author=$(printf '%s' "$NAME" | jq -sRr @uri)&limit=50"
+req GET "/articles?query=pajak$RUN"; check "t=0: kata lama ditemukan" "$(jqs '.items|length')" 1
+check "t=0: dimuat dari database (MISS)" "$XC" MISS
+OLD_UPDATED="$(jqs '.items[0].updated_at')"
+check "artikel belum diedit: updated_at == created_at" "$OLD_UPDATED" "$CREATED"
+req GET "/articles?$AUTH_Q"
+# Daftar ini sudah diminta di bagian 5 (beberapa detik lalu, masih dalam TTL), jadi HIT sama sahnya dengan MISS.
+check "t=0: daftar author tersedia (MISS, atau HIT dari bagian 5)" "$([ "$XC" = MISS ] || [ "$XC" = HIT ] && echo ya || echo tidak)" ya
+POS_BEFORE="$(printf '%s' "$BODY" | jq -r --arg id "$ID" '[.items[].id]|index($id)')"
+LIST_BEFORE="$BODY"
+
 req PATCH "/articles/$ID" "{\"body\":\"Sekarang membahas beras${RUN} dan kebijakan pangan\"}"
-check "PATCH 200" "$CODE" 200
+check "PATCH 200 (respons PATCH selalu segar, tanpa X-Cache)" "$CODE" 200; check "PATCH tanpa header X-Cache" "$XC" ""
 check "created_at TIDAK berubah" "$(jqs .created_at)" "$CREATED"
-check "updated_at berubah (lebih baru)" "$([ "$(jqs .updated_at)" \> "$CREATED" ] && echo ya || echo tidak)" ya
+NEW_UPDATED="$(jqs .updated_at)"
+check "updated_at berubah dan lebih baru dari created_at" "$([ "$NEW_UPDATED" \> "$CREATED" ] && echo ya || echo tidak)" ya
 check "title tidak berubah" "$(jqs .title)" "Laporan pajak $RUN"
-req GET "/articles?query=pajak$RUN";  check "setelah edit: kata lama TIDAK ditemukan lagi" "$(jqs '.items|length')" 0
-req GET "/articles?query=beras$RUN";  check "setelah edit: kata baru ditemukan"            "$(jqs '.items|length')" 1
-check "created_at di hasil pencarian sama dengan sebelum edit" "$(jqs '.items[0].created_at')" "$CREATED"
-POS_AFTER="$(curl -sS "$BASE/articles?author=$(printf '%s' "$NAME" | jq -sRr @uri)&limit=50" | jq -r --arg id "$ID" '[.items[].id]|index($id)')"
-check "posisi dalam daftar tidak berubah (indeks $POS_BEFORE)" "$POS_AFTER" "$POS_BEFORE"
+
+echo "--- di dalam jendela TTL (beberapa ms setelah t=0): snapshot lama utuh"
+req GET "/articles?query=pajak$RUN"
+check "di dalam TTL: dilayani dari cache (HIT)" "$XC" HIT
+check "di dalam TTL: kata lama MASIH ditemukan (basi, sesuai keputusan 10)" "$(jqs '.items|length')" 1
+check "di dalam TTL: updated_at LAMA tampil bersama body lama (snapshot konsisten)" "$(jqs '.items[0].updated_at')" "$OLD_UPDATED"
+req GET "/articles?$AUTH_Q"; check "di dalam TTL: daftar author identik dengan sebelum edit" "$([ "$BODY" = "$LIST_BEFORE" ] && echo identik || echo berbeda)" identik
+req GET "/articles?query=beras$RUN"
+check "kunci yang belum pernah di-cache langsung segar (MISS)" "$XC" MISS
+check "kunci baru menampilkan hasil edit" "$(jqs '.items[0].updated_at')" "$NEW_UPDATED"
+
+echo "--- menunggu TTL habis (5,3 dtk sejak t=0)"; sleep 5.3
+req GET "/articles?query=pajak$RUN"
+check "setelah TTL: dimuat ulang (MISS)" "$XC" MISS
+check "setelah TTL: kata lama TIDAK ditemukan lagi" "$(jqs '.items|length')" 0
+req GET "/articles?$AUTH_Q"
+check "setelah TTL: daftar author dimuat ulang (MISS)" "$XC" MISS
+check "setelah TTL: created_at TETAP" "$(printf '%s' "$BODY" | jq -r --arg id "$ID" '.items[]|select(.id==$id)|.created_at')" "$CREATED"
+check "setelah TTL: updated_at = hasil PATCH" "$(printf '%s' "$BODY" | jq -r --arg id "$ID" '.items[]|select(.id==$id)|.updated_at')" "$NEW_UPDATED"
+check "setelah TTL: body baru tampil" "$(printf '%s' "$BODY" | jq -r --arg id "$ID" '.items[]|select(.id==$id)|.body')" "Sekarang membahas beras${RUN} dan kebijakan pangan"
+check "setelah TTL: posisi dalam daftar tidak berubah (indeks $POS_BEFORE)" "$(printf '%s' "$BODY" | jq -r --arg id "$ID" '[.items[].id]|index($id)')" "$POS_BEFORE"
 req PATCH "/articles/$ID" '{"title":"Panen raya '"$RUN"'"}'; check "edit title 200" "$CODE" 200
-req GET "/articles?query=panen%20raya%20$RUN"; check "title baru bisa dicari" "$(jqs '.items|length')" 1
+check "edit kedua: updated_at maju lagi" "$([ "$(jqs .updated_at)" \> "$NEW_UPDATED" ] && echo ya || echo tidak)" ya
+check "edit kedua: created_at tetap" "$(jqs .created_at)" "$CREATED"
+
+echo; echo "## 7. Singleflight: 30 permintaan SERENTAK untuk kunci yang belum di-cache"
+SF="$(for i in $(seq 30); do echo "$BASE/articles?query=serentak$RUN&limit=7"; done | xargs -P 30 -I{} sh -c 'curl -s -o /dev/null -D - "{}" | tr -d "\r" | grep -i "^x-cache:" | awk "{print \$2}"' | sort | uniq -c | tr -s ' ' | paste -sd';' -)"
+echo "distribusi X-Cache: $SF"
+# SHARED hanya muncul bila pemuatan cukup lama untuk ditunggu; query ~1 ms membuat pengikut tiba setelah hasil tersimpan (HIT).
+# SHARED dibuktikan di test dengan gerbang (TestHTTPCacheSingleflightWithRealDatabase). Yang dijamin di sini: satu pemuatan.
+check "tepat satu permintaan yang memuat (MISS); sisanya SHARED atau HIT" "$(printf '%s' "$SF" | grep -o '[0-9]* MISS' | cut -d' ' -f1)" 1
+check "30 respons seluruhnya berlabel" "$(printf '%s' "$SF" | tr ';' '\n' | awk '{s+=$1} END{print s}')" 30
+
+echo; echo "## 8. Kapasitas 512 entri (LRU): 600 kunci berbeda dalam jendela TTL yang sama"
+seq 0 599 | xargs -P 16 -I{} curl -s -o /dev/null "$BASE/articles?query=kap${RUN}x{}"
+req GET "/articles?query=kap${RUN}x599"; check "kunci terakhir masih di cache (HIT)" "$XC" HIT
+req GET "/articles?query=kap${RUN}x0";   check "kunci paling awal sudah diusir LRU (MISS)" "$XC" MISS
 
 echo
 if [ "$FAIL" = 0 ]; then echo "# HASIL: SEMUA PEMERIKSAAN LOLOS"; else echo "# HASIL: ADA PEMERIKSAAN YANG GAGAL"; exit 1; fi

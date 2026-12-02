@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -16,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"article-be/internal/article"
+	"article-be/internal/cache"
 )
 
 // Nilai bawaan yang dapat diubah lewat Config.
@@ -39,7 +41,10 @@ type ArticleService interface {
 type Config struct {
 	Service ArticleService
 	// Ready dipanggil oleh GET /healthz; nil berarti selalu siap.
-	Ready          func(ctx context.Context) error
+	Ready func(ctx context.Context) error
+	// ListCache menyimpan respons GET /articles yang sukses; nil berarti tanpa cache. Kebasian dibatasi TTL cache:
+	// tidak ada invalidasi saat POST atau PATCH (keputusan 10 di docs/decisions.md).
+	ListCache      *cache.Cache
 	Logger         *slog.Logger
 	MaxBodyBytes   int64         // 0 = DefaultMaxBodyBytes
 	RequestTimeout time.Duration // 0 = DefaultRequestTimeout
@@ -47,6 +52,7 @@ type Config struct {
 
 type handler struct {
 	svc          ArticleService
+	cache        *cache.Cache
 	ready        func(ctx context.Context) error
 	log          *slog.Logger
 	maxBodyBytes int64
@@ -54,7 +60,7 @@ type handler struct {
 
 // New membangun http.Handler lengkap dengan middleware (request id, timeout, recover, log akses).
 func New(cfg Config) http.Handler {
-	h := &handler{svc: cfg.Service, ready: cfg.Ready, log: cfg.Logger, maxBodyBytes: cfg.MaxBodyBytes}
+	h := &handler{svc: cfg.Service, cache: cfg.ListCache, ready: cfg.Ready, log: cfg.Logger, maxBodyBytes: cfg.MaxBodyBytes}
 	if h.log == nil {
 		h.log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
@@ -232,20 +238,53 @@ func (h *handler) listArticles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page, err := h.svc.ListArticles(r.Context(), in)
+	body, source, err := h.listBody(r.Context(), in)
 	if err != nil {
+		var pe *cache.PanicError
+		if errors.As(err, &pe) {
+			h.log.ErrorContext(r.Context(), "panic saat memuat daftar", slog.Any("panic", pe.Value), slog.String("stack", string(pe.Stack)))
+		}
 		h.writeError(w, r, mapServiceError(err))
 		return
 	}
-	resp := listResponse{Items: make([]articleDTO, 0, len(page.Items))}
-	for _, a := range page.Items {
-		resp.Items = append(resp.Items, toArticleDTO(a))
+	if source != "" {
+		w.Header().Set("X-Cache", source) // HIT, MISS, atau SHARED (menunggu pemuatan permintaan lain)
 	}
-	if page.Next != nil {
-		token := page.Next.String()
-		resp.NextCursor = &token
+	h.writeRawJSON(w, http.StatusOK, body)
+}
+
+// listBody menghasilkan byte JSON respons daftar, lewat cache jika ada. Hanya respons sukses yang pernah disimpan.
+// Kunci dibentuk dari masukan berbentuk baku (ListInput.Canonical) sehingga definisi "setara" hanya ada di domain.
+func (h *handler) listBody(ctx context.Context, in article.ListInput) ([]byte, string, error) {
+	load := func(ctx context.Context) ([]byte, error) {
+		page, err := h.svc.ListArticles(ctx, in)
+		if err != nil {
+			return nil, err
+		}
+		resp := listResponse{Items: make([]articleDTO, 0, len(page.Items))}
+		for _, a := range page.Items {
+			resp.Items = append(resp.Items, toArticleDTO(a))
+		}
+		if page.Next != nil {
+			token := page.Next.String()
+			resp.NextCursor = &token
+		}
+		return marshalJSON(resp)
 	}
-	h.writeJSON(w, r, http.StatusOK, resp)
+	if h.cache == nil {
+		body, err := load(ctx)
+		return body, "", err
+	}
+	body, src, err := h.cache.Get(ctx, listCacheKey(in), load)
+	return body, src.String(), err
+}
+
+// listCacheKey: setiap bidang diawali panjangnya sehingga tidak ada dua masukan berbeda yang menghasilkan kunci sama
+// (mis. query "a|a=1:b" dengan author kosong).
+func listCacheKey(in article.ListInput) string {
+	c := in.Canonical()
+	return fmt.Sprintf("q=%d:%s|a=%d:%s|l=%d|c=%d:%s",
+		len(c.Keyword), c.Keyword, len(c.AuthorName), c.AuthorName, *c.Limit, len(c.Cursor), c.Cursor)
 }
 
 // --- bantu ---
@@ -298,19 +337,33 @@ func optionalString(field string, raw json.RawMessage) (*string, *fieldDetail) {
 
 // writeJSON menulis respons JSON. Dibuat dulu di buffer agar kegagalan encode tidak menghasilkan respons separuh.
 func (h *handler) writeJSON(w http.ResponseWriter, r *http.Request, status int, v any) {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
+	body, err := marshalJSON(v)
+	if err != nil {
 		h.log.ErrorContext(r.Context(), "encode respons gagal", slog.String("error", err.Error()))
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(`{"error":{"code":"internal_error","message":"internal error"}}` + "\n"))
 		return
 	}
+	h.writeRawJSON(w, status, body)
+}
+
+// marshalJSON: HTML tidak di-escape, diakhiri newline.
+func marshalJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// writeRawJSON menulis byte JSON yang sudah jadi. Slice-nya bisa milik cache: hanya dibaca, tidak diubah.
+func (h *handler) writeRawJSON(w http.ResponseWriter, status int, body []byte) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
-	_, _ = w.Write(buf.Bytes())
+	_, _ = w.Write(body)
 }

@@ -16,6 +16,7 @@ import (
 
 	"article-be/internal/article"
 	"article-be/internal/article/postgres"
+	"article-be/internal/cache"
 	"article-be/internal/dbtest"
 	"article-be/internal/transport/httpapi"
 )
@@ -27,7 +28,15 @@ type liveAPI struct {
 	seed    func(name string) uuid.UUID
 }
 
-func newLiveAPI(t *testing.T) *liveAPI {
+// liveOptions menyesuaikan server uji: cache dan pembungkus service (mis. untuk menghitung panggilan ke database).
+type liveOptions struct {
+	cache *cache.Cache
+	wrap  func(httpapi.ArticleService) httpapi.ArticleService
+}
+
+func newLiveAPI(t *testing.T) *liveAPI { return newLiveAPIWith(t, liveOptions{}) }
+
+func newLiveAPIWith(t *testing.T, opts liveOptions) *liveAPI {
 	t.Helper()
 	admin, dsn := dbtest.NewDatabase(t)
 	if err := postgres.Migrate(dsn); err != nil {
@@ -39,10 +48,11 @@ func newLiveAPI(t *testing.T) *liveAPI {
 	}
 	t.Cleanup(pool.Close)
 
-	srv := httptest.NewServer(httpapi.New(httpapi.Config{
-		Service: article.NewService(postgres.NewStore(pool)),
-		Ready:   pool.Ping,
-	}))
+	var svc httpapi.ArticleService = article.NewService(postgres.NewStore(pool))
+	if opts.wrap != nil {
+		svc = opts.wrap(svc)
+	}
+	srv := httptest.NewServer(httpapi.New(httpapi.Config{Service: svc, ListCache: opts.cache, Ready: pool.Ping}))
 	t.Cleanup(srv.Close)
 
 	return &liveAPI{t: t, baseURL: srv.URL, seed: func(name string) uuid.UUID {

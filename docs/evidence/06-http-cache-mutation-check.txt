@@ -1,0 +1,21 @@
+# Bukti 06: uji mutasi pada penyambungan cache di handler HTTP (handler.go: listCacheKey dan listBody)
+# Diambil 2026-12-02T17:26:37Z. Postgres sungguhan. Berkas asli dipulihkan setelah tiap mutasi (cmp).
+
+[K1] cursor tidak masuk kunci (halaman yang salah disajikan)  -> TestHTTPCachedPaginationAndFiltersReturnTheRightPages, TestListCacheKey
+[K2] author tidak masuk kunci (hasil author lain disajikan)    -> TestHTTPCachedPaginationAndFiltersReturnTheRightPages, TestHTTPCacheCapacityLimits, TestListCacheKey
+[K3] query tidak masuk kunci                                   -> TestHTTPCacheEditIsStaleWithinTTLAndFreshAfterExpiry, TestListCacheKey
+[K4] limit tidak masuk kunci                                   -> TestHTTPCacheCapacityLimits, TestListCacheKey
+[K5] kunci tanpa bentuk baku (Canonical)                       -> TestHTTPCacheCapacityLimits, TestListCacheKey
+[K6] kunci tanpa awalan panjang (tabrakan antar bidang)        -> TestListCacheKey 
+        Percobaan 1: TIDAK tertangkap, karena DUA kesalahan saya: (a) mutasinya salah (%.0d tetap mencetak angka,
+        jadi awalan panjang tidak hilang); (b) kasus uji "batas bidang tidak ambigu" memakai pasangan yang tidak
+        bertabrakan walau tanpa awalan. Keduanya diperbaiki; kasus uji kini memakai pasangan yang benar-benar
+        bertabrakan pada format tanpa awalan ("q=x|a=y|a=|l=20|c=").
+[K7] cache tidak dipakai sama sekali                           -> 8 test
+[K8] header X-Cache tidak dikirim                              -> 8 test
+
+Kestabilan: seluruh paket httpapi dan cache dijalankan 15 putaran dengan -race, tanpa kegagalan.
+Cacat test yang ditemukan lewat putaran berulang: TestHTTPCacheCapacityLimits gagal acak (sekitar 1 dari 3 putaran)
+karena loop akhir memakai map (urutan iterasi acak) dan memeriksa kunci MISS sebelum kunci HIT, sehingga pemeriksaan itu
+sendiri mengusir entri. Bukan bug layanan. Cacat serupa di TestMaxEntriesEvictsLeastRecentlyUsed (paket cache) sudah
+diperbaiki sebelumnya; keduanya kini memakai urutan tetap dengan MISS terakhir.

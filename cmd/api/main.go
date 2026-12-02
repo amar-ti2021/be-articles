@@ -4,6 +4,8 @@
 //
 //	ARTICLE_DSN   wajib, DSN Postgres
 //	ARTICLE_ADDR  alamat dengar (bawaan ":8080")
+//	ARTICLE_CACHE_TTL  TTL cache GET /articles sebagai durasi Go (bawaan "5s"; "0" mematikan cache).
+//	              Kapasitas cache (512 entri, 64 MiB terhitung, 1 MiB per entri) sengaja konstanta, bukan konfigurasi.
 //
 // "api -healthcheck" memeriksa GET /healthz pada ARTICLE_ADDR lalu keluar (untuk HEALTHCHECK container
 // berbasis scratch yang tidak punya curl).
@@ -24,6 +26,7 @@ import (
 
 	"article-be/internal/article"
 	"article-be/internal/article/postgres"
+	"article-be/internal/cache"
 	"article-be/internal/transport/httpapi"
 )
 
@@ -68,12 +71,18 @@ func run(log *slog.Logger, addr string) error {
 		return fmt.Errorf("database tidak terjangkau: %w", err)
 	}
 
+	listCache, err := newListCache(log)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr: addr,
 		Handler: httpapi.New(httpapi.Config{
-			Service: article.NewService(postgres.NewStore(pool)),
-			Ready:   pool.Ping,
-			Logger:  log,
+			Service:   article.NewService(postgres.NewStore(pool)),
+			ListCache: listCache,
+			Ready:     pool.Ping,
+			Logger:    log,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
@@ -102,6 +111,31 @@ func run(log *slog.Logger, addr string) error {
 	}
 	log.Info("layanan berhenti")
 	return nil
+}
+
+// newListCache membuat cache daftar artikel dengan batas bawaan proyek. Mengembalikan nil (tanpa cache) bila
+// ARTICLE_CACHE_TTL bernilai 0.
+func newListCache(log *slog.Logger) (*cache.Cache, error) {
+	cfg := cache.DefaultConfig()
+	if raw := os.Getenv("ARTICLE_CACHE_TTL"); raw != "" {
+		ttl, err := time.ParseDuration(raw)
+		if err != nil || ttl < 0 {
+			return nil, fmt.Errorf("ARTICLE_CACHE_TTL %q bukan durasi yang valid", raw)
+		}
+		if ttl == 0 {
+			log.Info("cache daftar artikel dimatikan (ARTICLE_CACHE_TTL=0)")
+			return nil, nil
+		}
+		cfg.TTL = ttl
+	}
+	c, err := cache.New(cfg)
+	if err != nil {
+		return nil, err
+	}
+	log.Info("cache daftar artikel aktif",
+		slog.Duration("ttl", cfg.TTL), slog.Int("max_entries", cfg.MaxEntries),
+		slog.Int64("max_bytes", cfg.MaxBytes), slog.Int("max_entry_bytes", cfg.MaxEntryBytes))
+	return c, nil
 }
 
 func runHealthcheck(addr string) int {
