@@ -1,0 +1,18 @@
+# Bukti 05: uji mutasi pada lapisan HTTP (internal/transport/httpapi), diambil 2026-12-02T17:02:52Z
+# Tiap mutasi dipasang sementara, test dijalankan (REQUIRE_INTEGRATION=1, Postgres sungguhan), lalu berkas asli
+# dipulihkan (diverifikasi dengan cmp).
+
+[H1]  HTML di-escape (SetEscapeHTML(true))                 -> TestCreateArticleSuccess
+[H2]  field tak dikenal diterima (tanpa DisallowUnknownFields) -> TestCreateArticleRejectsBadRequests, TestUpdateArticle
+[H3]  null pada PATCH dianggap "tidak diubah"             -> TestUpdateArticle
+[H4]  next_cursor tidak pernah diisi                       -> TestListArticlesParameters, TestHTTPPaginationWalksEveryArticleOnce
+[H5]  author tidak ada dipetakan ke 400 (bukan 422)        -> TestServiceErrorsAreMapped, TestHTTPValidation
+[H6]  pesan galat internal dikirim ke klien                -> TestServiceErrorsAreMapped
+[H7]  batas body diabaikan (tanpa MaxBytesReader)          -> TestCreateArticleBodyTooLarge, TestHTTPBodyLimitAndHealth
+[H8]  Content-Type tidak diperiksa                         -> TestCreateArticleRejectsBadRequests
+        Percobaan 1 hanya gagal kompilasi (variabel tidak terpakai): BUKAN deteksi yang sah, diulang.
+[H9]  author_id non-kanonik (tanpa tanda hubung/urn) diterima -> TestCreateArticleRejectsBadRequests
+[H10] items bernilai null (bukan []) saat kosong           -> TestListArticlesParameters
+
+Berkas asli: semua test lolos. Catatan: test escape HTML awalnya salah karena literal escape ter-decode saat berkas
+ditulis (membandingkan hal yang salah); diperbaiki sebelum mutasi H1 dijalankan.
