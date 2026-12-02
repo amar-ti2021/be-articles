@@ -18,14 +18,14 @@ down:
 run:
 	docker compose up -d --build --wait app
 
-# Verifikasi layanan yang berjalan lewat HTTP (butuh `make run`); transkrip ke docs/evidence.
 # Database bukti query plan (1.000.000 artikel) di container db; lihat scripts/seed-bench.sh dan docs/query-plans.md.
 seed-bench: up
 	scripts/seed-bench.sh
 
 explain-suite:
-	python3 -I scripts/explain-suite.py required
+	python3 -I scripts/explain-suite.py after-required
 
+# Verifikasi layanan yang berjalan lewat HTTP (butuh `make run`); transkrip ke docs/evidence.
 smoke:
 	scripts/http-smoke.sh
 
