@@ -39,7 +39,7 @@ Terkunci sebagai test karakterisasi di `internal/article/postgres/fts_characteri
 | Protokol | REST/JSON, `net/http` standar | Dokumen menulis endpoint bergaya REST. |
 | Pembuatan ID | Di aplikasi, UUIDv7 | Domain memegang identitas; mudah di-test; tidak bergantung versi Postgres. |
 | Idempotency `POST` | Tidak diimplementasikan | Tidak ada di constraint dokumen. Retry klien bisa membuat duplikat (keterbatasan, dicatat). |
-| Validasi | title 1-255, body 1-100.000 karakter (setelah dipangkas), body request maks 1 MiB; `author_id` bukan UUID -> 400, tidak ditemukan -> 422 | Batas wajar, berupa konstanta. |
+| Validasi | title 1-255 dan body 1-100.000 **karakter** (setelah dipangkas), body request HTTP maks **2 MiB** (byte); `author_id` bukan UUID -> 400, tidak ditemukan -> 422. Satuan lengkap: bagian "Karakter vs byte". | Batas wajar, berupa konstanta. Batas request dinaikkan dari 1 MiB ke 2 MiB setelah dihitung ulang (lihat di bawah). |
 | Format error | `{"error":{"code","message"}}`; 500 tanpa detail internal | Konvensional dan sederhana. |
 | Bentuk item list | `id`, `title`, `body` penuh, `author{id,name}`, `created_at`, `updated_at` (RFC 3339 UTC); tanpa hasil -> 200 list kosong | Paling sederhana; ditinjau ulang jika seed menunjukkan payload terlalu besar. |
 | Tipe waktu | `timestamptz` (UTC) | Menghindari ambiguitas zona waktu. Dokumen memakai `timestamp` (penyimpangan kecil). |
@@ -54,7 +54,8 @@ Terkunci sebagai test karakterisasi di `internal/article/postgres/fts_characteri
 
 - `limit` default **20**, maksimum **50**. Nilai di luar 1..50 ditolak dengan 400 (tidak di-clamp diam-diam).
 - Alasan maksimum 50, bukan 100: item membawa `body` penuh (hingga 100.000 karakter), jadi satu halaman
-  terburuk 50 x 100.000 karakter, sekitar 5 MB. 100 akan menggandakan batas itu.
+  terburuk 50 x 100.000 karakter. Dalam byte: sekitar 5 MB jika 1 byte/karakter (teks ASCII), hingga sekitar
+  20 MB jika 4 byte/karakter, belum termasuk escape JSON. 100 item akan menggandakan batas itu.
 - `cursor` buram (isi `(created_at, id)`); cursor rusak -> 400.
 
 **Cache in-process (`GET /articles`)**
@@ -67,6 +68,42 @@ Terkunci sebagai test karakterisasi di `internal/article/postgres/fts_characteri
   tanpa batas, karena itu LRU.
 - Kebasian: artikel baru atau hasil edit bisa tertunda hingga 5 detik per instance (konsekuensi keputusan 10).
 
+## Karakter vs byte
+
+| Batas | Satuan | Diukur pada | Ditegakkan oleh |
+|---|---|---|---|
+| `title` 1-255 | karakter (code point Unicode) | teks setelah `strings.TrimSpace` | aplikasi (jumlah rune) + CHECK `char_length` di DB sebagai pagar belakang |
+| `body` 1-100.000 | karakter (code point Unicode) | sama | sama |
+| `query`, `author` maks 200 | karakter (code point) | nilai setelah tepinya dipangkas, sebelum normalisasi | aplikasi |
+| Body request HTTP maks 2 MiB | **byte** | byte mentah request (JSON beserta escape-nya), dicek sebelum parse | `http.MaxBytesReader`; lebih -> 413 |
+| Respons yang boleh di-cache maks 1 MiB | **byte** | panjang JSON respons yang sudah diserialisasi | cache |
+| Memori cache maks 64 MiB | **byte** | byte terhitung, lihat di bawah | cache |
+
+Catatan:
+
+- Karakter berarti code point, bukan byte dan bukan grapheme. Emoji gabungan dihitung beberapa karakter.
+  `char_length` Postgres pada encoding UTF8 menghitung code point, sama dengan jumlah rune di Go.
+- Teks yang disimpan adalah teks yang sudah dipangkas, jadi angka di aplikasi dan di DB selalu sama.
+- Satu karakter = 1 sampai 4 byte UTF-8. Teks Indonesia/Inggris kebanyakan 1 byte, jadi body 100.000 karakter
+  sekitar 100 KB; paling besar 400.000 byte.
+- JSON dapat menulis karakter sebagai escape `\uXXXX` (6 byte; 12 byte untuk karakter di luar BMP seperti emoji).
+  Body 100.000 karakter yang seluruhnya di-escape bisa mencapai sekitar 1,2 MB. Batas request 1 MiB akan menolak artikel
+  yang sebenarnya valid, karena itu dinaikkan ke 2 MiB.
+- Ditolak dengan 400: UTF-8 tidak valid dan karakter NUL (U+0000), yang tidak bisa disimpan Postgres.
+
+### Apa yang dihitung dalam batas memori cache
+
+- Yang disimpan di cache: byte JSON respons final (hanya status 200), bukan struct Go. Ukuran entri jadi pasti
+  dan tidak ada serialisasi ulang pada tiap hit.
+- **Byte terhitung** per entri = panjang JSON respons + panjang kunci + 256 byte (perkiraan overhead struct, node LRU,
+  dan entri map). Batas 64 MiB berlaku pada jumlah byte terhitung ini.
+- **Tidak dihitung:** respons yang sedang diproses (singleflight, sementara), buffer driver dan database, serta heap
+  Go lainnya. Pemakaian memori proses sebenarnya bisa lebih tinggi dari 64 MiB. Belum diukur; ditinjau di langkah 5 dan 6.
+- Dua batas berlaku sekaligus (512 entri dan 64 MiB terhitung). Setelah penambahan, entri paling lama tidak dipakai
+  (LRU) dibuang sampai keduanya terpenuhi.
+- Konsekuensi: entri di atas 1 MiB tidak disimpan. Dengan 50 item per halaman, halaman yang rata-rata body-nya di atas
+  sekitar 20 KB tidak ter-cache. Efektivitas cache bergantung pada ukuran body yang nyata; diverifikasi dengan seed.
+
 ## Keputusan toolchain dan lingkungan (langkah 1)
 
 | Hal | Keputusan | Alasan / bukti |
@@ -78,6 +115,31 @@ Terkunci sebagai test karakterisasi di `internal/article/postgres/fts_characteri
 | Integration test | `make test-integration` mengeset `REQUIRE_INTEGRATION=1`: DB tak tersedia = gagal; ada `SKIP` di log = gagal | Validasi akhir tidak boleh lolos tanpa benar-benar menjalankan integration test. Bukti: `docs/evidence/01-require-integration-guard.txt`. |
 | Batas modul | `internal/archtest` memindai berkas `.go` di luar adapter untuk import driver dan token `tsvector`, `tsquery`, dst. | Detail Postgres tidak bocor ke handler. |
 
+## Keputusan langkah 2 (skema dan migrasi)
+
+| Hal | Keputusan | Alasan / bukti |
+|---|---|---|
+| Alat migrasi | `golang-migrate` v4.20.1 dengan driver `pgx5`, file SQL di `internal/article/postgres/migrations/` ditanam (`embed`) | Sesuai default (tidak menulis runner sendiri). Berkas ada di dalam paket adapter karena `embed` hanya bisa membaca dari direktori paket; ini juga menjaga SQL tetap di adapter. Perubahan dari rencana awal (`migrations/` di root). |
+| Penerapan | `make migrate` (`cmd/migrate`, memakai `ARTICLE_DSN`) | Aman diulang: panggilan kedua tidak berbuat apa-apa. |
+| Pagar data di DB | CHECK panjang `title` 1-255, `body` 1-100.000, `authors.name` 1-200 (karakter), `updated_at >= created_at`, FK `articles.author_id` | Pagar belakang selain validasi aplikasi. Nama author dibatasi 200 karakter, sama dengan batas parameter `author`. |
+| `updated_at` | Diisi aplikasi saat edit, tidak memakai trigger | Konvensional dan sederhana. Konsekuensi: edit lewat SQL langsung tidak memperbarui `updated_at`. |
+| `created_at` | Default `now()` dari DB | Aplikasi memakai `RETURNING`. Tidak berubah saat edit (diuji). |
+| Isolasi test | `dbtest.NewDatabase` membuat database acak per test dan menghapusnya (`DROP ... WITH (FORCE)`) | Database utama `article` tetap bersih untuk seed. Diverifikasi: 0 database uji tertinggal setelah test. |
+
+Hasil yang perlu diketahui:
+
+- **Edit konsisten:** setelah `UPDATE title/body`, kata lama tidak lagi cocok dan kata baru cocok tanpa reindex
+  manual (`TestSearchColumnFollowsEdits`). Itulah alasan kolom generated.
+- **Karakter, bukan byte, di DB:** 255 huruf `é` (510 byte) diterima untuk `title`, dan 100.000 huruf `é` (200.000 byte)
+  untuk `body`; 256 dan 100.001 karakter ditolak.
+- **Body ekstrem tidak merusak `tsvector`:** body 100.000 karakter berisi token unik, satu kata 100.000 karakter, dan
+  100.000 emoji semuanya berhasil di-insert (batas internal `tsvector` sekitar 1 MB tidak tercapai).
+- **Indeks:** keempat bentuk query (daftar terbaru, filter author + terbaru, keyword, nama author ternormalisasi) DAPAT memakai
+  indeksnya masing-masing. Ini dibuktikan dengan `EXPLAIN` pada tabel kecil dengan `enable_seqscan=off`, jadi hanya
+  bukti "bisa dipakai", bukan performa; plan performa memakai seed besar di langkah 6.
+- **Normalisasi nama:** NBSP sengaja tidak ditangani (`Budi  Santoso` tetap dua NBSP); huruf non-ASCII
+  mengikuti locale instance (`en_US.utf8`: `ÉMILE` menjadi `émile`).
+
 ## Indeks bukti
 
 | Berkas | Isi |
@@ -85,3 +147,5 @@ Terkunci sebagai test karakterisasi di `internal/article/postgres/fts_characteri
 | `docs/evidence/01-fts-config-verification.txt` | Versi, collation, konfigurasi `indonesian`/`english`/`simple` dan stopword pada instance Compose proyek |
 | `docs/evidence/01-test-integration.log` | Output `make test-integration` penuh: 6 test tingkat atas dan 37 subtest lolos, 0 gagal, 0 skip |
 | `docs/evidence/01-require-integration-guard.txt` | Tanpa DSN, `REQUIRE_INTEGRATION=1` menggagalkan test; tanpa keduanya test dilewati |
+| `docs/evidence/02-test-integration.log` | Output `make test-integration` penuh setelah langkah 2: 13 test tingkat atas dan 65 subtest lolos, 0 gagal, 0 skip |
+| `docs/evidence/02-schema-dump.sql` | Skema nyata di database utama setelah `make migrate` (`pg_dump -s`) |

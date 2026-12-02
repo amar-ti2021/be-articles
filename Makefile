@@ -4,15 +4,19 @@ SHELL := /usr/bin/env bash
 
 GO       := scripts/go.sh
 DB_PORT  ?= 9432
-TEST_DSN ?= postgres://article:article@127.0.0.1:$(DB_PORT)/article?sslmode=disable
+DB_DSN   ?= postgres://article:article@127.0.0.1:$(DB_PORT)/article?sslmode=disable
 
-.PHONY: up down fmt vet test test-integration
+.PHONY: up down migrate fmt vet test test-integration
 
 up:
 	docker compose up -d --wait db
 
 down:
 	docker compose down
+
+# Menerapkan migrasi ke database utama (article) di Compose.
+migrate:
+	ARTICLE_DSN='$(DB_DSN)' $(GO) run ./cmd/migrate
 
 # Hanya direktori kode: .cache berisi cache modul Go (read-only) dan tidak boleh disentuh gofmt.
 SRC_DIRS := $(wildcard cmd internal)
@@ -31,5 +35,5 @@ test:
 # REQUIRE_INTEGRATION=1 mengubah "skip" menjadi kegagalan (lihat internal/dbtest).
 test-integration:
 	@mkdir -p .cache
-	ARTICLE_TEST_DSN='$(TEST_DSN)' REQUIRE_INTEGRATION=1 $(GO) test -count=1 -v ./... 2>&1 | tee .cache/test-integration.log
+	ARTICLE_TEST_DSN='$(DB_DSN)' REQUIRE_INTEGRATION=1 $(GO) test -count=1 -v ./... 2>&1 | tee .cache/test-integration.log
 	@if grep -E -- '--- SKIP|^SKIP' .cache/test-integration.log >/dev/null; then echo "GAGAL: ada test yang dilewati"; exit 1; fi

@@ -23,6 +23,7 @@ exec docker run --rm \
   -e GOCACHE=/gocache/build \
   -e GOMODCACHE=/gocache/mod \
   -e GOFLAGS=-buildvcs=false \
+  -e ARTICLE_DSN \
   -e ARTICLE_TEST_DSN \
   -e REQUIRE_INTEGRATION \
   -v "$ROOT":/src \

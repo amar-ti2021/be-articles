@@ -7,10 +7,14 @@ package dbtest
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/url"
 	"os"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -49,4 +53,46 @@ func Pool(t testing.TB) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	return pool
+}
+
+// NewDatabase membuat database kosong khusus test (nama acak) di server yang ditunjuk EnvDSN, lalu
+// mengembalikan pool dan DSN ke database itu. Database dihapus saat test selesai.
+// Dengan begitu test yang mengubah skema tidak mengotori database utama (yang nanti berisi seed).
+// EnvDSN harus berbentuk URL: postgres://user:pass@host:port/db?sslmode=disable
+func NewDatabase(t testing.TB) (*pgxpool.Pool, string) {
+	t.Helper()
+
+	admin := Pool(t)
+	ctx := context.Background()
+
+	raw := make([]byte, 6)
+	if _, err := rand.Read(raw); err != nil {
+		t.Fatalf("membuat nama database uji: %v", err)
+	}
+	name := "article_test_" + hex.EncodeToString(raw)
+	ident := pgx.Identifier{name}.Sanitize()
+
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+ident); err != nil {
+		t.Fatalf("CREATE DATABASE %s: %v", name, err)
+	}
+	// Dijalankan setelah pool database uji ditutup (cleanup berjalan terbalik dari urutan pendaftaran).
+	t.Cleanup(func() {
+		if _, err := admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+ident+" WITH (FORCE)"); err != nil {
+			t.Errorf("DROP DATABASE %s: %v", name, err)
+		}
+	})
+
+	u, err := url.Parse(os.Getenv(EnvDSN))
+	if err != nil || u.Scheme == "" {
+		t.Fatalf("%s harus berbentuk URL postgres://...: %v", EnvDSN, err)
+	}
+	u.Path = "/" + name
+	dsn := u.String()
+
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatalf("membuat pool ke %s: %v", name, err)
+	}
+	t.Cleanup(pool.Close)
+	return pool, dsn
 }
