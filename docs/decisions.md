@@ -204,7 +204,7 @@ Hasil yang perlu diketahui:
 | Keyset | `(created_at, id) < (cursor)` dengan `ORDER BY created_at DESC, id DESC`; mengambil `limit+1` baris untuk tahu ada halaman berikutnya | Tanpa `COUNT`, tanpa halaman kosong di ujung. Tie-breaker `id` wajib; diverifikasi tidak bergantung pada indeks (lihat uji mutasi). |
 | Keyword | Dua tahap dalam adapter: (1) satu query kecil membangun teks `tsquery` per kata (Indonesia ATAU Inggris, antar kata AND, kata tanpa lexeme dibuang), (2) query utama memakai teks itu sebagai parameter | Parameter (bukan subquery) membuat planner melihat nilai `tsquery` sebagai konstanta dan bisa memperkirakan seberapa umum keyword-nya. Biaya: satu round trip tambahan per pencarian. Semua kata dibuang = `Page` kosong tanpa menyentuh tabel artikel. |
 | Pool | `postgres.NewPool` memasang `plan_cache_mode=force_custom_plan` | Rencana generik tidak melihat nilai parameter; pilihan indeks `created_at` vs GIN sangat bergantung pada nilainya. |
-| Filter author | `author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($n))` | Semi-join sederhana. **Belum dioptimalkan** untuk nama yang dipakai akun besar bersama author lain; plan-nya dibahas di langkah 6. |
+| Filter author | `author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($n))` | Semi-join sederhana. Bentuk ini diganti di langkah 6 (LATERAL per author) setelah bukti EXPLAIN; lihat bagian langkah 6. |
 | Kesalahan penyimpanan | FK `articles_author_id_fkey` dipetakan ke `ErrAuthorNotFound`; error lain dibungkus dan diteruskan | ID ganda tidak boleh dilaporkan sebagai "author tidak ada" (diuji). |
 
 Keterbatasan keyset yang perlu diketahui: `created_at` diisi `now()` (awal transaksi). Artikel yang baru di-commit
@@ -232,6 +232,22 @@ keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs
 | Container | Image `scratch` (21 MB), biner statis, pengguna 65532, rootfs read-only, `cap_drop: ALL`; migrasi sebagai service sekali jalan | `app` menunggu `migrate` selesai. Healthcheck memakai biner itu sendiri (`api -healthcheck`) karena tidak ada curl. |
 | Author | Belum ada `POST /authors`; skrip smoke membuat author lewat SQL | Di luar yang diwajibkan; ditandai di `docs/api.md`. |
 
+## Keputusan langkah 6 (data besar dan bukti query plan)
+
+| Hal | Keputusan | Alasan / bukti |
+|---|---|---|
+| Data uji | Generator deterministik `cmd/seed` + `internal/seedgen` (murni Go, keluaran CSV, dimuat dengan `COPY` oleh `scripts/seed-bench.sh` ke database `article_bench` di container db) | `pgx` tetap hanya di adapter (diuji `archtest`). Seed yang sama menghasilkan keluaran yang sama persis, tanpa bergantung jumlah worker. |
+| Variasi data | Beberapa kerangka kalimat per bahasa, morfologi ID/EN, kata sintetis Zipf, entitas yang lahir dan memudar, topik berbobot waktu, bulan mengikuti tanggal artikel; 16 token probe berjumlah eksak dengan profil waktu dan author berbeda | Permintaan user: variasikan kosakata, frekuensi keyword, dan waktu kemunculannya. Diuji: rasio kalimat unik >= 95%, ekor panjang kata, kata teknologi naik 1,4x, probe tepat di jendela waktunya. |
+| Ukuran body | Median 550 karakter (log-normal, ekor sampai 90.000) | Median 900 memproyeksikan 6,1 GB pada sisa disk 7,7 GB; hasil akhir 4,19 GB untuk 1.000.000 artikel. Pemuatan menjaga sisa disk di atas 1,5 GB. |
+| Nama author senama | Satu author raksasa (300.000 artikel) dan satu author kecil (40) memakai nama "Redaksi Nusantara"; ditambah kelompok senama dengan variasi huruf/spasi | Menjalankan keputusan "nama tidak unik" pada kasus terburuk. Inilah yang membuka temuan Q2. |
+| Bukti | Baseline (`07-*`) tidak diubah setelah perbaikan; bukti sesudah dipisah (`08-*`). SQL ditangkap dari log Postgres, bukan ditulis ulang | Menghindari bukti yang secara diam-diam diubah sesuai hasil yang diinginkan. |
+| Filter author tanpa keyword | `LATERAL`: `limit` teratas per `author_id` senama dari indeks `(author_id, created_at, id)`, lalu gabung dan potong | Baseline Q2: 300.040 baris dibaca dan diurutkan (361 ms, 154.366 buffer). Sesudah: 0,09 ms, 109 buffer. |
+| Keyword | Jendela 5.000 artikel terbaru; bila kurang dari `limit` dan masih ada kandidat di luar jendela, GIN lewat CTE `MATERIALIZED` | Baseline: kata yang cocok di kurang dari 21 artikel atau menumpuk di waktu lama memindai seluruh tabel (hingga 2,6 detik, 3 juta buffer). Penyebab: statistik `tsvector` hanya 1000 elemen tersering dan asumsi waktu seragam. Sesudah: terburuk 79 ms dari 85 kombinasi. |
+| Ukuran jendela | `DefaultKeywordWindow = 5000`, dapat diubah lewat `WithKeywordWindow` | Dipilih dari pengukuran (biaya terbatas sekitar 10 ms, cukup untuk kata di sekitar 0,4% artikel); bukan nilai universal. |
+| Harga yang diterima | Sembilan dari 85 kombinasi lebih lambat 8-18 ms (query lama kebetulan cepat) | Kasus terburuk turun dari 2,6 detik ke 79 ms. Daftar lengkapnya di `docs/query-plans.md`. |
+| Pengaturan Postgres | Bawaan (`shared_buffers` 160 MB, `random_page_cost` 4) | Tidak disetel agar bukti tidak bergantung pada konfigurasi khusus. Diketahui `random_page_cost` 4 menguntungkan seq/bitmap scan pada SSD. |
+| Kebenaran | Setiap jalur harus sama dengan query lama: test referensi pada data kecil (3 planner x 3 jendela x 6 x 6 x 3), 11 mutasi tertangkap, dan 135 pemeriksaan identik pada 1.000.000 artikel | Perubahan performa tanpa bukti kesetaraan tidak diterima. |
+
 ## Indeks bukti
 
 | Berkas | Isi |
@@ -253,3 +269,15 @@ keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs
 | `docs/evidence/06-http-cache-mutation-check.txt` | Delapan mutasi pada penyambungan cache di handler (kunci, header); K6 dan cacat test acak dicatat |
 | `docs/evidence/06-test-integration.log` | `make test-integration` penuh setelah cache ditambahkan |
 | `docs/evidence/06-http-live-transcript.txt` | Transkrip `scripts/http-smoke.sh` pada container sungguhan (56 pemeriksaan): edit basi di dalam TTL dan segar sesudahnya, singleflight 30 serentak, kapasitas 512 entri |
+| `docs/evidence/07-seed-manifest.json` | Parameter data uji 1.000.000 artikel, author khusus, kelompok senama, dan 16 probe beserta jumlah dokumennya (cocok persis dengan database) |
+| `docs/evidence/07-machine-specs.txt` | Spesifikasi mesin, pengaturan Postgres, dan ukuran tabel/indeks |
+| `docs/evidence/07-captured-sql.txt` | SQL BASELINE yang dikirim aplikasi (log Postgres) |
+| `docs/evidence/07-baseline-explain-required.txt` | EXPLAIN (ANALYZE, BUFFERS) baseline untuk query wajib, tiga run tiap query |
+| `docs/evidence/07-baseline-matrix.{md,jsonl}` | Matriks keyword x author baseline (85 kombinasi, tiga run) |
+| `docs/evidence/07-prototype-strategies.txt` | Perbandingan strategi `lateral`/`window`/`gin` di SQL murni sebelum menyentuh kode |
+| `docs/evidence/08-captured-sql.txt` | SQL yang dikirim aplikasi SESUDAH perbaikan (log Postgres) |
+| `docs/evidence/08-after-explain-required.txt` | EXPLAIN sesudah untuk 12 skenario, tiap statement dalam alur, tiga run |
+| `docs/evidence/08-after-matrix.{md,jsonl}` | Matriks sesudah dan perbandingan sebelum -> sesudah |
+| `docs/evidence/08-crosscheck-1m.txt` | 135 pemeriksaan id halaman 1 dan 2: query lama vs alur baru pada 1.000.000 artikel, semua identik |
+| `docs/evidence/08-list-paths-mutation.txt` | 11 mutasi pada jalur ListArticles, semua tertangkap |
+| `docs/evidence/08-test-integration.log` | `make test-integration` penuh setelah perbaikan: 0 gagal, 0 skip |

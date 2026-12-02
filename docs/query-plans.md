@@ -2,8 +2,8 @@
 
 Bukti untuk kewajiban assessment: `EXPLAIN (ANALYZE, BUFFERS)` nyata pada data >= 1.000.000 artikel untuk empat query
 (daftar tanpa filter, author besar, author long-tail, keyword), lengkap dengan jumlah baris dan spesifikasi mesin.
-Dokumen ini memuat **baseline** (query aplikasi apa adanya, commit `a58700a`). Perbaikan, bila disetujui, dicatat terpisah
-agar baseline tidak tertimpa.
+Dokumen ini memuat dua tahap pada data yang sama: **baseline** (query aplikasi apa adanya, sampai commit `bca2e52`) dan
+**sesudah perbaikan** (commit `8ffe983`, disetujui user). Berkas bukti baseline (`07-*`) tidak diubah setelah perbaikan; bukti sesudahnya `08-*`.
 
 ## Data
 
@@ -113,19 +113,64 @@ Hasil yang menentukan:
 5. **Dengan author besar, semua kata lambat, termasuk kata umum:** 1,0-1,1 s dan 991.463 buffer untuk setiap kata (kasus Q2 ditambah saringan `@@` pada 300.000 baris).
    "Probe 5000 Artikel" 13-15 ms (19.781 buffer), "Probe 50 Artikel" kurang dari 1 ms.
 
-## Prototipe perbaikan (belum diterapkan di aplikasi)
+## Prototipe dan perbaikan yang diterapkan
 
-`scripts/explain-prototype.py` membandingkan strategi alternatif di SQL murni; hasil: `docs/evidence/07-prototype-strategies.txt`.
+`scripts/explain-prototype.py` membandingkan strategi alternatif di SQL murni sebelum menyentuh kode (`docs/evidence/07-prototype-strategies.txt`):
+`lateral` (author tanpa keyword: 365 ms -> 0,1 ms), `window` (saring keyword pada 5.000 baris terbaru: biaya terbatas sekitar 10 ms) dan `gin`
+(paksa jalur GIN: kata langka 2.380 -> 0,1 ms, tetapi kata umum 2.262-2.462 ms, jebakan bila dipakai sendirian). User menyetujui menerapkan keduanya
+(`internal/article/postgres/list.go`, `ListArticles`):
 
-| Strategi | Ide | Hasil terbaik / terburuk pada matriks |
-|---|---|---|
-| `lateral` | author tanpa keyword: top-21 per `author_id` lewat `LATERAL`, lalu gabung dan potong 21 | Q2: **365 ms -> 0,1 ms**, 154.359 -> 57 buffer |
-| `window` | saring keyword hanya pada 5.000 baris terbaru (per author lewat `LATERAL`) | biaya terbatas sekitar 10 ms (sekitar 15.000 buffer); cukup untuk kata dengan DF >= sekitar 0,4%; kata umum + author besar: 1.152 -> **8,8 ms** |
-| `gin` | paksa jalur GIN (`CTE MATERIALIZED`), urutkan hasilnya | kata langka: `xavimura` 2.380 -> **0,1 ms**, `xorimax` 2.271 -> **9,3 ms**, `qaldenor` 1.347 -> 5,9 ms; **kata umum: 2.262-2.462 ms (jebakan)** |
+1. **Tanpa keyword, dengan author:** ambil `limit` teratas per `author_id` lewat `LATERAL` dari indeks `(author_id, created_at, id)`, lalu gabungkan dan potong.
+2. **Dengan keyword:** saring hanya pada 5.000 artikel terbaru (jendela, `DefaultKeywordWindow`; awalan dari urutan penuh, sehingga bila sudah ada `limit` yang cocok itu pasti
+   `limit` teratas yang sebenarnya). Bila kurang, hitung apakah kandidat di luar jendela masih ada (`count` terbatas 5.000, hanya index-only scan). Bila ada, ambil lewat GIN
+   (CTE `MATERIALIZED`, lalu urut dan potong). Jendela yang tidak penuh dianggap final, supaya kata umum di ujung daftar tidak jatuh ke GIN.
 
-Hanya gabungan yang masuk akal: coba `window` dulu (bukan jebakan untuk kata umum dan berhenti cepat), dan bila hasilnya kurang dari 21 baris
-jalankan `gin` (biayanya sebanding dengan jumlah cocok, kecil untuk kata yang gagal lolos jendela). `lateral` menggantikan `IN (subquery)` untuk filter author.
-Prototipe belum menyentuh kode produk. Keputusan penerapannya menunggu persetujuan user.
+SQL yang benar-benar dikirim aplikasi setelah perubahan: `docs/evidence/08-captured-sql.txt` (ditangkap dari log Postgres; suite "sesudah" memakai teks itu apa adanya).
+
+### Empat query wajib, sesudah
+
+Plan lengkap tiga run tiap statement: `docs/evidence/08-after-explain-required.txt`. Kolom waktu: jumlah *Execution Time* semua statement dalam alur, run 1 / run 3.
+
+| Query | Alur | Sebelum (run 3) | Sesudah (run 1 / 3) | Buffer sesudah |
+|---|---|---|---|---|
+| Q1 daftar tanpa filter | terbaru | 0,06 ms | 0,09 / 0,04 ms | 70 |
+| Q1b kursor di tengah | terbaru | 0,07 ms | 0,10 / 0,05 ms | 70 |
+| **Q2 author besar** | LATERAL | **361 ms** (154.366 buffer) | **0,18 / 0,09 ms** | **109** |
+| **Q2b author besar, kursor di tengah** | LATERAL | **196 ms** (82.929 buffer) | **0,18 / 0,08 ms** | **105** |
+| Q3 author long-tail | LATERAL | 0,05 ms | 0,13 / 0,07 ms | 90 |
+| Q4 keyword `xorvanik` (10%) | jendela | 0,57 ms | 0,74 / 0,64 ms | 905 |
+| Q4b keyword langka `xavimura` (10 artikel) | jendela, probe, GIN | **2.483 ms** (2.980.083 buffer) | **11,6 / 10,2 ms** | 15.230 |
+| Q4c `xorimax` (1%, hanya di waktu tertua) | jendela, probe, GIN | **2.266 ms** | **22,1 / 18,6 ms** | 20.407 |
+| Q5 `xorvanik` + author besar | jendela | **1.009 ms** (991.463 buffer) | **12,8 / 9,2 ms** | 4.986 |
+| Q5b `xavimura` + author besar | jendela, probe, GIN | **984 ms** | **63,8 / 50,3 ms** | 22.565 |
+| Q6 `xorvanik`, kursor di tengah | jendela | tidak diukur | 1,0 / 0,46 ms | 722 |
+| Q6b `xavimura` + author besar, kursor di tengah | jendela, probe, GIN | tidak diukur | 41,7 / 37,7 ms | 20.352 |
+
+Plan Q2 sekarang: `Nested Loop` -> `Limit` -> `Sort` (42 baris) -> `Index Scan authors_name_normalized_idx` (2 author) dan, untuk tiap author,
+`Limit` 21 -> `Index Scan articles_author_created_at_id_idx` (`loops=2`, 21 baris per loop). Sebelumnya 300.040 baris dibaca lalu diurutkan.
+
+### Matriks sesudah
+
+`docs/evidence/08-after-matrix.md` (tabel sebelum -> sesudah) dan `08-after-matrix.jsonl` (mentah). Dari 85 kombinasi:
+
+- Terburuk: **2.582 ms -> 79 ms**. Median 13,6 -> 9,6 ms. Persentil ke-90: 1.097 -> 52 ms. Kombinasi di atas 100 ms: **29 -> 0**.
+- Jalur terpakai: jendela 38, jendela-habis 19, GIN 28.
+- **Tidak semua membaik.** Sembilan kombinasi lebih lambat lebih dari 3 ms, semuanya antara +8 dan +18 ms: `qrindavo` tanpa author (10,5 -> 28,3 ms) dan delapan kombinasi
+  yang semuanya memakai author "Probe 5000" (sekitar 13 -> 21-29 ms). Penyebabnya sama: query lama kebetulan cepat (indeks author sudah memadai), sedangkan alur baru
+  membayar jendela (sekitar 10 ms) lalu GIN (sekitar 10-15 ms). Ini harga yang diterima untuk membatasi kasus terburuk, dan tercatat di sini agar tidak tampak hilang.
+- Kebenaran: jumlah baris sama pada 85 kombinasi, dan **daftar id halaman 1 dan 2 identik pada 135 dari 135 pemeriksaan** terhadap query lama pada 1.000.000 artikel
+  (`docs/evidence/08-crosscheck-1m.txt`, `scripts/explain-suite.py crosscheck`). Pada data kecil, `TestListPathsMatchReferenceQuery` membandingkan setiap halaman dengan
+  query referensi untuk 3 pengaturan planner x 3 ukuran jendela x 6 keyword x 6 filter author x 3 limit, dan 11 mutasi semuanya tertangkap (`08-list-paths-mutation.txt`).
+
+### Batas yang masih ada setelah perbaikan
+
+- Kata yang sangat umum tetapi **tidak ada di 5.000 artikel terbaru** (sehingga jendela kurang dari `limit`, sedangkan kandidat di luar jendela masih ada) jatuh ke GIN, yang
+  biayanya sebanding dengan jumlah cocok: kata dengan 10% artikel memakan sekitar 2,3 detik di jalur itu (`07-prototype-strategies.txt`, `gin`, `xorvanik`). Contoh yang mungkin:
+  kata umum yang berhenti dipakai dalam beberapa hari terakhir. Tidak ada kata seperti itu di data uji (`qrelundo` justru hanya di waktu terbaru), jadi ini batas teoretis
+  yang belum diukur pada kasus nyata.
+- Jendela 5.000 dan ambang `limit` adalah konstanta hasil pengukuran pada data sintetis ini, bukan nilai universal. Dapat diatur lewat `WithKeywordWindow`.
+- Biaya per author senama: tiap `author_id` membaca hingga `limit` baris, jadi nama yang dipakai ratusan author membayar sebanding. Pada data uji paling banyak 15 author senama.
+- Query multi-kata (AND) tidak diukur.
 
 ## Batasan bukti
 

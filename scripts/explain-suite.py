@@ -5,11 +5,19 @@ SQL di bawah ini SALINAN PERSIS dari yang dikirim aplikasi (ditangkap dari log P
 docs/evidence/07-captured-sql.txt), dijalankan lewat PREPARE/EXECUTE dengan plan_cache_mode=force_custom_plan
 seperti pool aplikasi. Hanya menyentuh database article_bench di container article-be-db.
 
-  scripts/explain-suite.py required  > keluaran teks mentah untuk 4 query wajib
-  scripts/explain-suite.py matrix    > matriks selektivitas keyword (JSON lines ke stdout)
-  scripts/explain-suite.py specs     > spesifikasi mesin dan pengaturan Postgres
+  scripts/explain-suite.py required        > teks mentah untuk query wajib, SQL BASELINE (sebelum perubahan, hanya untuk arsip)
+  scripts/explain-suite.py matrix          > matriks keyword BASELINE (JSON lines)
+  scripts/explain-suite.py after-required  > teks mentah query wajib, SQL SESUDAH perubahan (ditangkap dari aplikasi)
+  scripts/explain-suite.py after-matrix    > matriks keyword SESUDAH, mengikuti alur aplikasi: jendela -> probe -> GIN
+  scripts/explain-suite.py crosscheck      > membandingkan daftar id halaman pertama dan kedua: query lama vs alur baru
+  scripts/explain-suite.py specs           > spesifikasi mesin dan pengaturan Postgres
+
+Mode "after-*" memakai SQL dari docs/evidence/08-captured-sql.txt (ditangkap dari log Postgres saat aplikasi berjalan);
+hanya nilai parameternya yang diganti. Alur keputusan (jendela penuh? jendela habis?) mengikuti internal/article/postgres/list.go.
 """
 import json
+import os
+import re
 import subprocess
 import sys
 
@@ -182,5 +190,201 @@ def specs():
     print(psql("SELECT indexrelid::regclass || ' ' || pg_size_pretty(pg_relation_size(indexrelid)) FROM pg_index WHERE indrelid = 'articles'::regclass ORDER BY 1"))
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Mode "sesudah": SQL aplikasi hasil tangkapan, dengan parameter diganti.
+# ---------------------------------------------------------------------------------------------------------------------
+
+CAPTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "evidence", "08-captured-sql.txt")
+WINDOW = "5000"
+LIMIT = "21"
+
+
+def shape_of(sql):
+    kind = ("gin" if "hits AS" in sql else "probe" if sql.lstrip().startswith("SELECT count") else
+            "lateral" if "LATERAL" in sql else "newest")
+    return (kind, "search_tsv @@" in sql, "normalize_author_name($" in sql, "::timestamptz" in sql)
+
+
+def load_templates():
+    """Peta bentuk -> (sql, peran tiap parameter). Peran: author, tsq, cursor_ts, cursor_id, limit, window."""
+    body = open(CAPTURE).read().split("\n\n", 1)[1].strip().split("\n\n")
+    out = {}
+    for blk in body:
+        sql, _, par = blk.partition("\n-- Parameters: ")
+        vals = {int(i): v.replace("''", "'") for i, v in re.findall(r"\$(\d+) = '((?:[^']|'')*)'", par)}
+        roles = {}
+        for rx, role in ((r"normalize_author_name\(\$(\d+)::text\)", "author"), (r"\$(\d+)::text::tsquery", "tsq"),
+                         (r"\$(\d+)::timestamptz", "cursor_ts"), (r"\$(\d+)::uuid", "cursor_id")):
+            for m in re.finditer(rx, sql):
+                roles[int(m.group(1))] = role
+        for i, v in vals.items():
+            if i not in roles:
+                roles[i] = {LIMIT: "limit", WINDOW: "window"}[v]
+        out.setdefault(shape_of(sql), (sql, roles))
+    return out
+
+
+TEMPLATES = None
+
+
+def stmt(kind, keyword=None, author=None, cursor=None):
+    """(PREPARE, EXECUTE) dari bentuk tangkapan yang cocok."""
+    global TEMPLATES
+    if TEMPLATES is None:
+        TEMPLATES = load_templates()
+    key = (kind, kind in ("gin",) or (keyword is not None and kind != "probe"), author is not None, cursor is not None)
+    if kind == "probe":
+        key = ("probe", False, author is not None, cursor is not None)
+    if key not in TEMPLATES:
+        raise KeyError(f"tidak ada tangkapan untuk bentuk {key}")
+    sql, roles = TEMPLATES[key]
+    vals = {"limit": LIMIT, "window": WINDOW}
+    if author is not None:
+        vals["author"] = author
+    if keyword is not None:
+        vals["tsq"] = tsquery_text(keyword)
+    if cursor is not None:
+        vals["cursor_ts"], vals["cursor_id"] = cursor
+    args = [q(vals[roles[i]]) for i in sorted(roles)]
+    return "PREPARE s AS\n" + sql.strip() + ";", "EXECUTE s(" + ", ".join(args) + ")"
+
+
+def explain_json(kind, **kw):
+    prep, exe = stmt(kind, **kw)
+    script = PRE + "SET statement_timeout = '60s';\n" + prep + "\n"
+    for run in (1, 2, 3):
+        script += f"SELECT '@@RUN {run}';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) {exe};\n"
+    runs = []
+    for part in psql(script).split("@@RUN ")[1:]:
+        js = json.loads(part.partition("\n")[2])
+        r = summarize(js)
+        root = js[0]["Plan"]
+        r["child_rows"] = root["Plans"][0]["Actual Rows"] if root.get("Plans") else None  # untuk probe: hasil count(*)
+        runs.append(r)
+    return runs
+
+
+def flow(keyword=None, author=None, cursor=None):
+    """Mengikuti alur ListArticles. Mengembalikan (path, daftar (nama, kind, runs))."""
+    kw = dict(keyword=keyword, author=author, cursor=cursor)
+    if keyword is None:
+        kind = "lateral" if author else "newest"
+        return ("author" if author else "terbaru"), [(kind, kind, explain_json(kind, **kw))]
+    base = "lateral" if author else "newest"
+    steps = [("jendela", base, explain_json(base, **kw))]
+    if steps[0][2][-1]["rows"] >= int(LIMIT):
+        return "jendela", steps
+    probe = explain_json("probe", author=author, cursor=cursor)
+    steps.append(("probe", "probe", probe))
+    if probe[-1]["child_rows"] < int(WINDOW):
+        return "jendela-habis", steps
+    steps.append(("gin", "gin", explain_json("gin", **kw)))
+    return "gin", steps
+
+
+def after_required():
+    cur = deep_cursor()
+    cases = [
+        ("Q1  daftar tanpa filter, halaman pertama", {}),
+        ("Q1b daftar tanpa filter, cursor di tengah (baris ke-500.001)", {"cursor": cur}),
+        ("Q2  author besar 'Redaksi Nusantara', halaman pertama", {"author": BIG}),
+        ("Q2b author besar, cursor di tengah", {"author": BIG, "cursor": cur}),
+        ("Q3  author long-tail 'Probe 50 Artikel', halaman pertama", {"author": P50}),
+        ("Q4  keyword 'xorvanik' (10% artikel), halaman pertama", {"keyword": "xorvanik"}),
+        ("Q4b keyword langka 'xavimura' (10 artikel), halaman pertama", {"keyword": "xavimura"}),
+        ("Q4c keyword 'xorimax' (1%, hanya di 10% waktu tertua), halaman pertama", {"keyword": "xorimax"}),
+        ("Q5  keyword 'xorvanik' + author besar", {"keyword": "xorvanik", "author": BIG}),
+        ("Q5b keyword langka 'xavimura' + author besar", {"keyword": "xavimura", "author": BIG}),
+        ("Q6  keyword 'xorvanik', cursor di tengah", {"keyword": "xorvanik", "cursor": cur}),
+        ("Q6b keyword 'xavimura' + author besar, cursor di tengah", {"keyword": "xavimura", "author": BIG, "cursor": cur}),
+    ]
+    for title, kw in cases:
+        path, steps = flow(**kw)
+        print("=" * 100)
+        print(f"{title}\nalur aplikasi: {' -> '.join(n for n, _, _ in steps)}   (jalur: {path})")
+        print("=" * 100)
+        for name, kind, _ in steps:
+            prep, exe = stmt(kind, **{k: v for k, v in kw.items() if not (kind == "probe" and k == "keyword")})
+            script = PRE + "SET jit = on;\n" + prep + "\n"
+            for run in (1, 2, 3):
+                script += f"SELECT '@@RUN {run}';\nEXPLAIN (ANALYZE, BUFFERS, SETTINGS) {exe};\n"
+            print(f"##### statement: {name}\n{prep}\n{exe}\n")
+            for part in psql(script).split("@@RUN ")[1:]:
+                run, _, body = part.partition("\n")
+                print(f"--- run {run} ({'pertama setelah restart/beban lain' if run == '1' else 'hangat'}) ---")
+                print(body.rstrip())
+                print()
+
+
+def after_matrix():
+    words = [("natural", w) for w in NATURAL] + [("probe", w) for w in PROBES]
+    for kind, w in words:
+        for aname, a in [("none", None), ("big", BIG), ("p50", P50), ("p5000", P5000)]:
+            if w == "zxqvium" and aname != "none":
+                continue
+            rec = {"word": w, "kind": kind, "author": aname}
+            try:
+                path, steps = flow(keyword=w, author=a)
+                rec["path"] = path
+                rec["steps"] = [{"name": n, "runs": r} for n, _, r in steps]
+                rec["rows"] = steps[-1][2][-1]["rows"] if path != "jendela-habis" else steps[0][2][-1]["rows"]
+                rec["runs"] = [{"exec_ms": sum(s[2][i]["exec_ms"] for s in steps), "hit": sum(s[2][i]["hit"] for s in steps),
+                                "read": sum(s[2][i]["read"] for s in steps), "rows": rec["rows"]} for i in range(3)]
+            except Exception as e:  # noqa: BLE001 - dicatat apa adanya di keluaran bukti
+                rec["error"] = str(e)[:300]
+            print(json.dumps(rec), flush=True)
+
+
+def run_ids(prep, exe):
+    # CSV agar body bertanda baris baru tidak merusak pemisahan baris; hanya kolom pertama (id) yang dipakai.
+    import csv
+    import io
+    p = subprocess.run(
+        ["docker", "exec", "-i", CONTAINER, "psql", "-U", "article", "-d", DB, "-X", "-q", "--csv", "-t", "-v", "ON_ERROR_STOP=1"],
+        input=PRE + "SET statement_timeout = '120s';\n" + prep + "\n" + exe + ";\n", capture_output=True, text=True, timeout=600)
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.strip())
+    return [row[0] for row in csv.reader(io.StringIO(p.stdout)) if row]
+
+
+def new_ids(keyword=None, author=None, cursor=None):
+    """Menjalankan alur aplikasi (bukan EXPLAIN) dan mengembalikan id hasil."""
+    kw = dict(keyword=keyword, author=author, cursor=cursor)
+    if keyword is None:
+        return run_ids(*stmt("lateral" if author else "newest", **kw))
+    ids = run_ids(*stmt("lateral" if author else "newest", **kw))
+    if len(ids) >= int(LIMIT):
+        return ids
+    count = run_ids(*stmt("probe", author=author, cursor=cursor))
+    if int(count[0]) < int(WINDOW):
+        return ids
+    return run_ids(*stmt("gin", **kw))
+
+
+def crosscheck():
+    """Untuk setiap kombinasi kata x author: halaman pertama, lalu halaman kedua memakai kursor dari halaman pertama.
+    Query lama (SQL baseline dengan LIMIT 21) dan alur baru harus mengembalikan id yang sama dan berurutan sama."""
+    words = NATURAL + PROBES
+    total = bad = 0
+    for w in words:
+        for aname, a in [("none", None), ("big", BIG), ("p50", P50), ("p5000", P5000)]:
+            cursor = None
+            for page in (1, 2):
+                old = run_ids(*build(keyword=w, author=a, cursor=cursor))
+                new = new_ids(keyword=w, author=a, cursor=cursor)
+                total += 1
+                ok = old == new
+                bad += not ok
+                print(f"{'OK  ' if ok else 'BEDA'} kata={w:10} author={aname:6} halaman={page} baris={len(old):2}", flush=True)
+                if not ok:
+                    print("   lama:", old[:3], "...\n   baru:", new[:3], "...")
+                if len(old) < int(LIMIT):
+                    break
+                last = psql("SELECT created_at, id FROM articles WHERE id = '" + old[int(LIMIT) - 2] + "'").strip().split("|")
+                cursor = (last[0], last[1])
+    print(f"RINGKASAN: {total - bad} dari {total} pemeriksaan identik")
+    sys.exit(1 if bad else 0)
+
+
 if __name__ == "__main__":
-    {"required": required, "matrix": matrix, "specs": specs}[sys.argv[1]]()
+    {"required": required, "matrix": matrix, "specs": specs, "after-required": after_required, "after-matrix": after_matrix, "crosscheck": crosscheck}[sys.argv[1]]()

@@ -1,0 +1,252 @@
+# SQL yang dikirim aplikasi (kode setelah perubahan jalur LATERAL/jendela/GIN) untuk GET /articles pada article_bench.
+# Ditangkap dari log Postgres (log_statement=all). Kata pencarian tsquery dibangun oleh query pendahulu (string_agg ... plainto_tsquery),
+# yang tidak berubah dan dihilangkan dari berkas ini. LIMIT 21 = limit 20 + 1; $N pada jendela = 5000.
+# Permintaan: tanpa filter; author=Redaksi Nusantara; author=Probe 50 Artikel; query=xorvanik; query=xavimura; query+author;
+# lalu permintaan yang sama dengan cursor di tengah (baris ke-500.001), termasuk query=xavimura + cursor.
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $1) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $1
+-- Parameters: $1 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $2
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $2) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $2
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $2) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+-- Parameters: $1 = 'Probe 50 Artikel', $2 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $1::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2
+-- Parameters: $1 = '(''xorvanik'' | ''xorvanik'')', $2 = '21', $3 = '5000'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $1::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2
+-- Parameters: $1 = '(''xavimura'' | ''xavimura'')', $2 = '21', $3 = '5000'
+
+SELECT count(*) FROM (SELECT x.id, x.created_at
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $1) c
+-- Parameters: $1 = '5000'
+
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $1::text::tsquery
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $2) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+-- Parameters: $1 = '(''xavimura'' | ''xavimura'')', $2 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $2::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $3
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '(''xorvanik'' | ''xorvanik'')', $3 = '21', $4 = '5000'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $2::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $3
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '(''xavimura'' | ''xavimura'')', $3 = '21', $4 = '5000'
+
+SELECT count(*) FROM (SELECT l.id, l.created_at
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.id, x.created_at
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $2
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $2) c
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '5000'
+
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $2::text::tsquery
+	  AND h.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $3) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '(''xavimura'' | ''xavimura'')', $3 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    WHERE (x.created_at, x.id) < ($1::timestamptz, $2::uuid)
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $3
+-- Parameters: $1 = '2026-04-01 00:03:18.878214+00', $2 = '019d465a-08de-73be-9399-75bd20bef655', $3 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	  AND (x.created_at, x.id) < ($2::timestamptz, $3::uuid)
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '2026-04-01 00:03:18.878214+00', $3 = '019d465a-08de-73be-9399-75bd20bef655', $4 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    WHERE (x.created_at, x.id) < ($1::timestamptz, $2::uuid)
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $5) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $3::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $4
+-- Parameters: $1 = '2026-04-01 00:03:18.878214+00', $2 = '019d465a-08de-73be-9399-75bd20bef655', $3 = '(''xorvanik'' | ''xorvanik'')', $4 = '21', $5 = '5000'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	  AND (x.created_at, x.id) < ($2::timestamptz, $3::uuid)
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $6
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $6) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $4::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $5
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '2026-04-01 00:03:18.878214+00', $3 = '019d465a-08de-73be-9399-75bd20bef655', $4 = '(''xavimura'' | ''xavimura'')', $5 = '21', $6 = '5000'
+
+SELECT count(*) FROM (SELECT l.id, l.created_at
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.id, x.created_at
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	  AND (x.created_at, x.id) < ($2::timestamptz, $3::uuid)
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) c
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '2026-04-01 00:03:18.878214+00', $3 = '019d465a-08de-73be-9399-75bd20bef655', $4 = '5000'
+
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $4::text::tsquery
+	  AND h.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+	  AND (h.created_at, h.id) < ($2::timestamptz, $3::uuid)
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $5) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+-- Parameters: $1 = 'Redaksi Nusantara', $2 = '2026-04-01 00:03:18.878214+00', $3 = '019d465a-08de-73be-9399-75bd20bef655', $4 = '(''xavimura'' | ''xavimura'')', $5 = '21'
+
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    WHERE (x.created_at, x.id) < ($1::timestamptz, $2::uuid)
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $5) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $3::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $4
+-- Parameters: $1 = '2026-04-01 00:03:18.878214+00', $2 = '019d465a-08de-73be-9399-75bd20bef655', $3 = '(''xavimura'' | ''xavimura'')', $4 = '21', $5 = '5000'
+
+SELECT count(*) FROM (SELECT x.id, x.created_at
+	    FROM articles x
+	    WHERE (x.created_at, x.id) < ($1::timestamptz, $2::uuid)
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) c
+-- Parameters: $1 = '2026-04-01 00:03:18.878214+00', $2 = '019d465a-08de-73be-9399-75bd20bef655', $3 = '5000'
+
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $3::text::tsquery
+	  AND (h.created_at, h.id) < ($1::timestamptz, $2::uuid)
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $4) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+-- Parameters: $1 = '2026-04-01 00:03:18.878214+00', $2 = '019d465a-08de-73be-9399-75bd20bef655', $3 = '(''xavimura'' | ''xavimura'')', $4 = '21'

@@ -1,0 +1,2034 @@
+====================================================================================================
+Q1  daftar tanpa filter, halaman pertama
+alur aplikasi: newest   (jalur: terbaru)
+====================================================================================================
+##### statement: newest
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $1) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $1;
+EXECUTE s('21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.71..183.96 rows=21 width=851) (actual time=0.017..0.076 rows=21 loops=1)
+  Buffers: shared hit=70
+  ->  Nested Loop  (cost=0.71..183.96 rows=21 width=851) (actual time=0.016..0.074 rows=21 loops=1)
+        Buffers: shared hit=70
+        ->  Limit  (cost=0.42..9.29 rows=21 width=870) (actual time=0.009..0.016 rows=21 loops=1)
+              Buffers: shared hit=7
+              ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=870) (actual time=0.009..0.015 rows=21 loops=1)
+                    Buffers: shared hit=7
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Index Cond: (id = x.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=275
+Planning Time: 0.601 ms
+Execution Time: 0.094 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.71..183.96 rows=21 width=851) (actual time=0.008..0.044 rows=21 loops=1)
+  Buffers: shared hit=70
+  ->  Nested Loop  (cost=0.71..183.96 rows=21 width=851) (actual time=0.007..0.042 rows=21 loops=1)
+        Buffers: shared hit=70
+        ->  Limit  (cost=0.42..9.29 rows=21 width=870) (actual time=0.004..0.010 rows=21 loops=1)
+              Buffers: shared hit=7
+              ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=870) (actual time=0.004..0.009 rows=21 loops=1)
+                    Buffers: shared hit=7
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = x.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.102 ms
+Execution Time: 0.053 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.71..183.96 rows=21 width=851) (actual time=0.006..0.037 rows=21 loops=1)
+  Buffers: shared hit=70
+  ->  Nested Loop  (cost=0.71..183.96 rows=21 width=851) (actual time=0.006..0.035 rows=21 loops=1)
+        Buffers: shared hit=70
+        ->  Limit  (cost=0.42..9.29 rows=21 width=870) (actual time=0.004..0.009 rows=21 loops=1)
+              Buffers: shared hit=7
+              ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=870) (actual time=0.004..0.008 rows=21 loops=1)
+                    Buffers: shared hit=7
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = x.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.086 ms
+Execution Time: 0.045 ms
+
+====================================================================================================
+Q1b daftar tanpa filter, cursor di tengah (baris ke-500.001)
+alur aplikasi: newest   (jalur: terbaru)
+====================================================================================================
+##### statement: newest
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    WHERE (x.created_at, x.id) < ($1::timestamptz, $2::uuid)
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $3;
+EXECUTE s('2026-04-01 00:03:18.878214+00', '019d465a-08de-73be-9399-75bd20bef655', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.71..189.91 rows=21 width=851) (actual time=0.015..0.067 rows=21 loops=1)
+  Buffers: shared hit=70
+  ->  Nested Loop  (cost=0.71..189.91 rows=21 width=851) (actual time=0.014..0.066 rows=21 loops=1)
+        Buffers: shared hit=70
+        ->  Limit  (cost=0.42..15.25 rows=21 width=870) (actual time=0.009..0.017 rows=21 loops=1)
+              Buffers: shared hit=7
+              ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..352641.22 rows=499670 width=870) (actual time=0.008..0.016 rows=21 loops=1)
+                    Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+                    Buffers: shared hit=7
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Index Cond: (id = x.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=267
+Planning Time: 0.587 ms
+Execution Time: 0.096 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.71..189.91 rows=21 width=851) (actual time=0.009..0.045 rows=21 loops=1)
+  Buffers: shared hit=70
+  ->  Nested Loop  (cost=0.71..189.91 rows=21 width=851) (actual time=0.009..0.044 rows=21 loops=1)
+        Buffers: shared hit=70
+        ->  Limit  (cost=0.42..15.25 rows=21 width=870) (actual time=0.006..0.012 rows=21 loops=1)
+              Buffers: shared hit=7
+              ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..352641.22 rows=499670 width=870) (actual time=0.005..0.010 rows=21 loops=1)
+                    Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+                    Buffers: shared hit=7
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = x.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.112 ms
+Execution Time: 0.056 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.71..189.91 rows=21 width=851) (actual time=0.008..0.037 rows=21 loops=1)
+  Buffers: shared hit=70
+  ->  Nested Loop  (cost=0.71..189.91 rows=21 width=851) (actual time=0.007..0.036 rows=21 loops=1)
+        Buffers: shared hit=70
+        ->  Limit  (cost=0.42..15.25 rows=21 width=870) (actual time=0.005..0.010 rows=21 loops=1)
+              Buffers: shared hit=7
+              ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..352641.22 rows=499670 width=870) (actual time=0.005..0.009 rows=21 loops=1)
+                    Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+                    Buffers: shared hit=7
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = x.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.107 ms
+Execution Time: 0.047 ms
+
+====================================================================================================
+Q2  author besar 'Redaksi Nusantara', halaman pertama
+alur aplikasi: lateral   (jalur: author)
+====================================================================================================
+##### statement: lateral
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $2
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $2) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC;
+EXECUTE s('Redaksi Nusantara', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Nested Loop  (cost=186.47..360.90 rows=21 width=851) (actual time=0.130..0.152 rows=21 loops=1)
+  Buffers: shared hit=115
+  ->  Limit  (cost=186.18..186.24 rows=21 width=870) (actual time=0.124..0.126 rows=21 loops=1)
+        Buffers: shared hit=52
+        ->  Sort  (cost=186.18..186.29 rows=42 width=870) (actual time=0.123..0.124 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 71kB
+              Buffers: shared hit=52
+              ->  Nested Loop  (cost=0.71..185.05 rows=42 width=870) (actual time=0.032..0.081 rows=42 loops=1)
+                    Buffers: shared hit=46
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.012..0.012 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..85.94 rows=21 width=870) (actual time=0.012..0.032 rows=21 loops=2)
+                          Buffers: shared hit=43
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=870) (actual time=0.011..0.030 rows=21 loops=2)
+                                Index Cond: (author_id = authors.id)
+                                Buffers: shared hit=43
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=280
+Planning Time: 0.874 ms
+Execution Time: 0.180 ms
+
+--- run 2 (hangat) ---
+Nested Loop  (cost=186.47..360.90 rows=21 width=851) (actual time=0.063..0.085 rows=21 loops=1)
+  Buffers: shared hit=109
+  ->  Limit  (cost=186.18..186.24 rows=21 width=870) (actual time=0.060..0.062 rows=21 loops=1)
+        Buffers: shared hit=46
+        ->  Sort  (cost=186.18..186.29 rows=42 width=870) (actual time=0.059..0.060 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 71kB
+              Buffers: shared hit=46
+              ->  Nested Loop  (cost=0.71..185.05 rows=42 width=870) (actual time=0.012..0.040 rows=42 loops=1)
+                    Buffers: shared hit=46
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.006..0.007 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..85.94 rows=21 width=870) (actual time=0.004..0.015 rows=21 loops=2)
+                          Buffers: shared hit=43
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=870) (actual time=0.004..0.013 rows=21 loops=2)
+                                Index Cond: (author_id = authors.id)
+                                Buffers: shared hit=43
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.238 ms
+Execution Time: 0.099 ms
+
+--- run 3 (hangat) ---
+Nested Loop  (cost=186.47..360.90 rows=21 width=851) (actual time=0.049..0.071 rows=21 loops=1)
+  Buffers: shared hit=109
+  ->  Limit  (cost=186.18..186.24 rows=21 width=870) (actual time=0.046..0.049 rows=21 loops=1)
+        Buffers: shared hit=46
+        ->  Sort  (cost=186.18..186.29 rows=42 width=870) (actual time=0.046..0.047 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 71kB
+              Buffers: shared hit=46
+              ->  Nested Loop  (cost=0.71..185.05 rows=42 width=870) (actual time=0.011..0.033 rows=42 loops=1)
+                    Buffers: shared hit=46
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.005..0.006 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..85.94 rows=21 width=870) (actual time=0.004..0.012 rows=21 loops=2)
+                          Buffers: shared hit=43
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=870) (actual time=0.003..0.010 rows=21 loops=2)
+                                Index Cond: (author_id = authors.id)
+                                Buffers: shared hit=43
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.218 ms
+Execution Time: 0.086 ms
+
+====================================================================================================
+Q2b author besar, cursor di tengah
+alur aplikasi: lateral   (jalur: author)
+====================================================================================================
+##### statement: lateral
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	  AND (x.created_at, x.id) < ($2::timestamptz, $3::uuid)
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC;
+EXECUTE s('Redaksi Nusantara', '2026-04-01 00:03:18.878214+00', '019d465a-08de-73be-9399-75bd20bef655', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Nested Loop  (cost=188.98..363.41 rows=21 width=851) (actual time=0.119..0.139 rows=21 loops=1)
+  Buffers: shared hit=111
+  ->  Limit  (cost=188.69..188.74 rows=21 width=870) (actual time=0.110..0.113 rows=21 loops=1)
+        Buffers: shared hit=48
+        ->  Sort  (cost=188.69..188.79 rows=42 width=870) (actual time=0.110..0.111 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 70kB
+              Buffers: shared hit=48
+              ->  Nested Loop  (cost=0.71..187.56 rows=42 width=870) (actual time=0.026..0.073 rows=42 loops=1)
+                    Buffers: shared hit=42
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.011..0.012 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..87.20 rows=21 width=870) (actual time=0.011..0.028 rows=21 loops=2)
+                          Buffers: shared hit=39
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..145.04 rows=35 width=870) (actual time=0.011..0.027 rows=21 loops=2)
+                                Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                Buffers: shared hit=39
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=272
+Planning Time: 0.831 ms
+Execution Time: 0.176 ms
+
+--- run 2 (hangat) ---
+Nested Loop  (cost=188.98..363.41 rows=21 width=851) (actual time=0.064..0.087 rows=21 loops=1)
+  Buffers: shared hit=105
+  ->  Limit  (cost=188.69..188.74 rows=21 width=870) (actual time=0.061..0.064 rows=21 loops=1)
+        Buffers: shared hit=42
+        ->  Sort  (cost=188.69..188.79 rows=42 width=870) (actual time=0.061..0.062 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 70kB
+              Buffers: shared hit=42
+              ->  Nested Loop  (cost=0.71..187.56 rows=42 width=870) (actual time=0.013..0.041 rows=42 loops=1)
+                    Buffers: shared hit=42
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.007..0.008 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..87.20 rows=21 width=870) (actual time=0.005..0.014 rows=21 loops=2)
+                          Buffers: shared hit=39
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..145.04 rows=35 width=870) (actual time=0.004..0.013 rows=21 loops=2)
+                                Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                Buffers: shared hit=39
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.237 ms
+Execution Time: 0.103 ms
+
+--- run 3 (hangat) ---
+Nested Loop  (cost=188.98..363.41 rows=21 width=851) (actual time=0.041..0.063 rows=21 loops=1)
+  Buffers: shared hit=105
+  ->  Limit  (cost=188.69..188.74 rows=21 width=870) (actual time=0.039..0.041 rows=21 loops=1)
+        Buffers: shared hit=42
+        ->  Sort  (cost=188.69..188.79 rows=42 width=870) (actual time=0.038..0.039 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 70kB
+              Buffers: shared hit=42
+              ->  Nested Loop  (cost=0.71..187.56 rows=42 width=870) (actual time=0.008..0.028 rows=42 loops=1)
+                    Buffers: shared hit=42
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.004..0.004 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..87.20 rows=21 width=870) (actual time=0.003..0.010 rows=21 loops=2)
+                          Buffers: shared hit=39
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..145.04 rows=35 width=870) (actual time=0.003..0.008 rows=21 loops=2)
+                                Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                Buffers: shared hit=39
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.197 ms
+Execution Time: 0.076 ms
+
+====================================================================================================
+Q3  author long-tail 'Probe 50 Artikel', halaman pertama
+alur aplikasi: lateral   (jalur: author)
+====================================================================================================
+##### statement: lateral
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $2
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $2) a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC;
+EXECUTE s('Probe 50 Artikel', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Nested Loop  (cost=186.47..360.90 rows=21 width=851) (actual time=0.080..0.102 rows=21 loops=1)
+  Buffers: shared hit=96
+  ->  Limit  (cost=186.18..186.24 rows=21 width=870) (actual time=0.073..0.076 rows=21 loops=1)
+        Buffers: shared hit=33
+        ->  Sort  (cost=186.18..186.29 rows=42 width=870) (actual time=0.073..0.074 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 53kB
+              Buffers: shared hit=33
+              ->  Nested Loop  (cost=0.71..185.05 rows=42 width=870) (actual time=0.023..0.044 rows=21 loops=1)
+                    Buffers: shared hit=27
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.010..0.011 rows=1 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'probe 50 artikel'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..85.94 rows=21 width=870) (actual time=0.011..0.030 rows=21 loops=1)
+                          Buffers: shared hit=24
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=870) (actual time=0.010..0.028 rows=21 loops=1)
+                                Index Cond: (author_id = authors.id)
+                                Buffers: shared hit=24
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=280
+Planning Time: 0.799 ms
+Execution Time: 0.129 ms
+
+--- run 2 (hangat) ---
+Nested Loop  (cost=186.47..360.90 rows=21 width=851) (actual time=0.042..0.065 rows=21 loops=1)
+  Buffers: shared hit=90
+  ->  Limit  (cost=186.18..186.24 rows=21 width=870) (actual time=0.038..0.041 rows=21 loops=1)
+        Buffers: shared hit=27
+        ->  Sort  (cost=186.18..186.29 rows=42 width=870) (actual time=0.038..0.039 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 53kB
+              Buffers: shared hit=27
+              ->  Nested Loop  (cost=0.71..185.05 rows=42 width=870) (actual time=0.013..0.027 rows=21 loops=1)
+                    Buffers: shared hit=27
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.006..0.007 rows=1 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'probe 50 artikel'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..85.94 rows=21 width=870) (actual time=0.006..0.017 rows=21 loops=1)
+                          Buffers: shared hit=24
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=870) (actual time=0.006..0.016 rows=21 loops=1)
+                                Index Cond: (author_id = authors.id)
+                                Buffers: shared hit=24
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.238 ms
+Execution Time: 0.080 ms
+
+--- run 3 (hangat) ---
+Nested Loop  (cost=186.47..360.90 rows=21 width=851) (actual time=0.031..0.053 rows=21 loops=1)
+  Buffers: shared hit=90
+  ->  Limit  (cost=186.18..186.24 rows=21 width=870) (actual time=0.028..0.030 rows=21 loops=1)
+        Buffers: shared hit=27
+        ->  Sort  (cost=186.18..186.29 rows=42 width=870) (actual time=0.028..0.029 rows=21 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 53kB
+              Buffers: shared hit=27
+              ->  Nested Loop  (cost=0.71..185.05 rows=42 width=870) (actual time=0.009..0.021 rows=21 loops=1)
+                    Buffers: shared hit=27
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.004..0.004 rows=1 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'probe 50 artikel'::text)
+                          Buffers: shared hit=3
+                    ->  Limit  (cost=0.42..85.94 rows=21 width=870) (actual time=0.004..0.014 rows=21 loops=1)
+                          Buffers: shared hit=24
+                          ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=870) (actual time=0.004..0.012 rows=21 loops=1)
+                                Index Cond: (author_id = authors.id)
+                                Buffers: shared hit=24
+  ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+        Index Cond: (id = x.author_id)
+        Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.193 ms
+Execution Time: 0.065 ms
+
+====================================================================================================
+Q4  keyword 'xorvanik' (10% artikel), halaman pertama
+alur aplikasi: jendela   (jalur: jendela)
+====================================================================================================
+##### statement: jendela
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $1::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2;
+EXECUTE s('''xorvanik'' | ''xorvanik''', '21', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.71..104.41 rows=21 width=851) (actual time=0.063..0.711 rows=21 loops=1)
+  Buffers: shared hit=928
+  ->  Nested Loop  (cost=0.71..4607.91 rows=933 width=851) (actual time=0.063..0.708 rows=21 loops=1)
+        Buffers: shared hit=928
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=933 width=838) (actual time=0.055..0.650 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 246
+              Buffers: shared hit=865
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.007..0.071 rows=267 loops=1)
+                    Buffers: shared hit=48
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.006..0.059 rows=267 loops=1)
+                          Buffers: shared hit=48
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..2.61 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=289
+Planning Time: 0.677 ms
+Execution Time: 0.742 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.71..104.41 rows=21 width=851) (actual time=0.027..0.611 rows=21 loops=1)
+  Buffers: shared hit=905
+  ->  Nested Loop  (cost=0.71..4607.91 rows=933 width=851) (actual time=0.026..0.609 rows=21 loops=1)
+        Buffers: shared hit=905
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=933 width=838) (actual time=0.023..0.568 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 246
+              Buffers: shared hit=842
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.005..0.060 rows=267 loops=1)
+                    Buffers: shared hit=48
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.004..0.048 rows=267 loops=1)
+                          Buffers: shared hit=48
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..2.61 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.149 ms
+Execution Time: 0.623 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.71..104.41 rows=21 width=851) (actual time=0.038..0.620 rows=21 loops=1)
+  Buffers: shared hit=905
+  ->  Nested Loop  (cost=0.71..4607.91 rows=933 width=851) (actual time=0.037..0.618 rows=21 loops=1)
+        Buffers: shared hit=905
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=933 width=838) (actual time=0.034..0.578 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 246
+              Buffers: shared hit=842
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.006..0.061 rows=267 loops=1)
+                    Buffers: shared hit=48
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.006..0.048 rows=267 loops=1)
+                          Buffers: shared hit=48
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..2.61 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.184 ms
+Execution Time: 0.635 ms
+
+====================================================================================================
+Q4b keyword langka 'xavimura' (10 artikel), halaman pertama
+alur aplikasi: jendela -> probe -> gin   (jalur: gin)
+====================================================================================================
+##### statement: jendela
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $1::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2;
+EXECUTE s('''xavimura'' | ''xavimura''', '21', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.71..1074.10 rows=21 width=851) (actual time=10.548..10.549 rows=0 loops=1)
+  Buffers: shared hit=15119
+  ->  Nested Loop  (cost=0.71..2556.39 rows=50 width=851) (actual time=10.547..10.548 rows=0 loops=1)
+        Buffers: shared hit=15119
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=50 width=838) (actual time=10.546..10.547 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=15119
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.007..1.210 rows=5000 loops=1)
+                    Buffers: shared hit=922
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.007..0.947 rows=5000 loops=1)
+                          Buffers: shared hit=922
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..7.67 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=289
+Planning Time: 0.691 ms
+Execution Time: 10.582 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.71..1074.10 rows=21 width=851) (actual time=9.493..9.494 rows=0 loops=1)
+  Buffers: shared hit=15096
+  ->  Nested Loop  (cost=0.71..2556.39 rows=50 width=851) (actual time=9.492..9.493 rows=0 loops=1)
+        Buffers: shared hit=15096
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=50 width=838) (actual time=9.492..9.492 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=15096
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.005..0.993 rows=5000 loops=1)
+                    Buffers: shared hit=922
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.005..0.788 rows=5000 loops=1)
+                          Buffers: shared hit=922
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..7.67 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.181 ms
+Execution Time: 9.506 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.71..1074.10 rows=21 width=851) (actual time=9.153..9.154 rows=0 loops=1)
+  Buffers: shared hit=15096
+  ->  Nested Loop  (cost=0.71..2556.39 rows=50 width=851) (actual time=9.153..9.153 rows=0 loops=1)
+        Buffers: shared hit=15096
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=50 width=838) (actual time=9.152..9.153 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=15096
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.004..0.952 rows=5000 loops=1)
+                    Buffers: shared hit=922
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.004..0.752 rows=5000 loops=1)
+                          Buffers: shared hit=922
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..7.67 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.176 ms
+Execution Time: 9.165 ms
+
+##### statement: probe
+PREPARE s AS
+SELECT count(*) FROM (SELECT x.id, x.created_at
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $1) c;
+EXECUTE s('5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Aggregate  (cost=315.77..315.78 rows=1 width=8) (actual time=0.841..0.841 rows=1 loops=1)
+  Buffers: shared hit=47
+  ->  Limit  (cost=0.42..253.27 rows=5000 width=24) (actual time=0.024..0.658 rows=5000 loops=1)
+        Buffers: shared hit=47
+        ->  Index Only Scan using articles_created_at_id_idx on articles x  (cost=0.42..50527.17 rows=999160 width=24) (actual time=0.024..0.444 rows=5000 loops=1)
+              Heap Fetches: 0
+              Buffers: shared hit=47
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=168
+Planning Time: 0.351 ms
+Execution Time: 0.862 ms
+
+--- run 2 (hangat) ---
+Aggregate  (cost=315.77..315.78 rows=1 width=8) (actual time=0.847..0.848 rows=1 loops=1)
+  Buffers: shared hit=47
+  ->  Limit  (cost=0.42..253.27 rows=5000 width=24) (actual time=0.009..0.657 rows=5000 loops=1)
+        Buffers: shared hit=47
+        ->  Index Only Scan using articles_created_at_id_idx on articles x  (cost=0.42..50527.17 rows=999160 width=24) (actual time=0.008..0.436 rows=5000 loops=1)
+              Heap Fetches: 0
+              Buffers: shared hit=47
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.057 ms
+Execution Time: 0.858 ms
+
+--- run 3 (hangat) ---
+Aggregate  (cost=315.77..315.78 rows=1 width=8) (actual time=0.999..1.000 rows=1 loops=1)
+  Buffers: shared hit=47
+  ->  Limit  (cost=0.42..253.27 rows=5000 width=24) (actual time=0.010..0.787 rows=5000 loops=1)
+        Buffers: shared hit=47
+        ->  Index Only Scan using articles_created_at_id_idx on articles x  (cost=0.42..50527.17 rows=999160 width=24) (actual time=0.010..0.533 rows=5000 loops=1)
+              Heap Fetches: 0
+              Buffers: shared hit=47
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.054 ms
+Execution Time: 1.010 ms
+
+##### statement: gin
+PREPARE s AS
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $1::text::tsquery
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $2) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC;
+EXECUTE s('''xavimura'' | ''xavimura''', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Sort  (cost=32427.95..32428.00 rows=21 width=851) (actual time=0.146..0.147 rows=10 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 33kB
+  Buffers: shared hit=93
+  CTE hits
+    ->  Bitmap Heap Scan on articles h  (cost=103.28..31775.36 rows=9967 width=24) (actual time=0.019..0.028 rows=10 loops=1)
+          Recheck Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+          Heap Blocks: exact=10
+          Buffers: shared hit=17
+          ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.014..0.014 rows=10 loops=1)
+                Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                Buffers: shared hit=7
+  ->  Nested Loop  (cost=468.78..652.12 rows=21 width=851) (actual time=0.057..0.116 rows=10 loops=1)
+        Buffers: shared hit=87
+        ->  Nested Loop  (cost=468.49..645.62 rows=21 width=838) (actual time=0.049..0.075 rows=10 loops=1)
+              Buffers: shared hit=57
+              ->  Limit  (cost=468.07..468.12 rows=21 width=24) (actual time=0.039..0.041 rows=10 loops=1)
+                    Buffers: shared hit=17
+                    ->  Sort  (cost=468.07..492.98 rows=9967 width=24) (actual time=0.039..0.039 rows=10 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=17
+                          ->  CTE Scan on hits  (cost=0.00..199.34 rows=9967 width=24) (actual time=0.020..0.032 rows=10 loops=1)
+                                Buffers: shared hit=17
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.003..0.003 rows=1 loops=10)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=40
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.004..0.004 rows=1 loops=10)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=30
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=338
+Planning Time: 0.885 ms
+Execution Time: 0.194 ms
+
+--- run 2 (hangat) ---
+Sort  (cost=32427.95..32428.00 rows=21 width=851) (actual time=0.074..0.075 rows=10 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 33kB
+  Buffers: shared hit=87
+  CTE hits
+    ->  Bitmap Heap Scan on articles h  (cost=103.28..31775.36 rows=9967 width=24) (actual time=0.012..0.018 rows=10 loops=1)
+          Recheck Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+          Heap Blocks: exact=10
+          Buffers: shared hit=17
+          ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.009..0.009 rows=10 loops=1)
+                Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                Buffers: shared hit=7
+  ->  Nested Loop  (cost=468.78..652.12 rows=21 width=851) (actual time=0.031..0.068 rows=10 loops=1)
+        Buffers: shared hit=87
+        ->  Nested Loop  (cost=468.49..645.62 rows=21 width=838) (actual time=0.028..0.049 rows=10 loops=1)
+              Buffers: shared hit=57
+              ->  Limit  (cost=468.07..468.12 rows=21 width=24) (actual time=0.023..0.024 rows=10 loops=1)
+                    Buffers: shared hit=17
+                    ->  Sort  (cost=468.07..492.98 rows=9967 width=24) (actual time=0.023..0.023 rows=10 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=17
+                          ->  CTE Scan on hits  (cost=0.00..199.34 rows=9967 width=24) (actual time=0.013..0.020 rows=10 loops=1)
+                                Buffers: shared hit=17
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.002..0.002 rows=1 loops=10)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=40
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=10)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=30
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31
+Planning Time: 0.271 ms
+Execution Time: 0.091 ms
+
+--- run 3 (hangat) ---
+Sort  (cost=32427.95..32428.00 rows=21 width=851) (actual time=0.054..0.055 rows=10 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 33kB
+  Buffers: shared hit=87
+  CTE hits
+    ->  Bitmap Heap Scan on articles h  (cost=103.28..31775.36 rows=9967 width=24) (actual time=0.008..0.012 rows=10 loops=1)
+          Recheck Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+          Heap Blocks: exact=10
+          Buffers: shared hit=17
+          ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.006..0.006 rows=10 loops=1)
+                Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                Buffers: shared hit=7
+  ->  Nested Loop  (cost=468.78..652.12 rows=21 width=851) (actual time=0.022..0.050 rows=10 loops=1)
+        Buffers: shared hit=87
+        ->  Nested Loop  (cost=468.49..645.62 rows=21 width=838) (actual time=0.020..0.036 rows=10 loops=1)
+              Buffers: shared hit=57
+              ->  Limit  (cost=468.07..468.12 rows=21 width=24) (actual time=0.017..0.018 rows=10 loops=1)
+                    Buffers: shared hit=17
+                    ->  Sort  (cost=468.07..492.98 rows=9967 width=24) (actual time=0.016..0.017 rows=10 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=17
+                          ->  CTE Scan on hits  (cost=0.00..199.34 rows=9967 width=24) (actual time=0.009..0.015 rows=10 loops=1)
+                                Buffers: shared hit=17
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.001..0.001 rows=1 loops=10)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=40
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=10)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=30
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31
+Planning Time: 0.236 ms
+Execution Time: 0.068 ms
+
+====================================================================================================
+Q4c keyword 'xorimax' (1%, hanya di 10% waktu tertua), halaman pertama
+alur aplikasi: jendela -> probe -> gin   (jalur: gin)
+====================================================================================================
+##### statement: jendela
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $3) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $1::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2;
+EXECUTE s('''xorimax'' | ''xorimax''', '21', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.71..1074.10 rows=21 width=851) (actual time=10.790..10.791 rows=0 loops=1)
+  Buffers: shared hit=15119
+  ->  Nested Loop  (cost=0.71..2556.39 rows=50 width=851) (actual time=10.789..10.790 rows=0 loops=1)
+        Buffers: shared hit=15119
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=50 width=838) (actual time=10.789..10.789 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=15119
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.007..1.205 rows=5000 loops=1)
+                    Buffers: shared hit=922
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.006..0.979 rows=5000 loops=1)
+                          Buffers: shared hit=922
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..7.67 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=289
+Planning Time: 0.686 ms
+Execution Time: 10.825 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.71..1074.10 rows=21 width=851) (actual time=9.819..9.821 rows=0 loops=1)
+  Buffers: shared hit=15096
+  ->  Nested Loop  (cost=0.71..2556.39 rows=50 width=851) (actual time=9.819..9.820 rows=0 loops=1)
+        Buffers: shared hit=15096
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=50 width=838) (actual time=9.818..9.818 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=15096
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.005..1.037 rows=5000 loops=1)
+                    Buffers: shared hit=922
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.004..0.824 rows=5000 loops=1)
+                          Buffers: shared hit=922
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..7.67 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.186 ms
+Execution Time: 9.834 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.71..1074.10 rows=21 width=851) (actual time=9.420..9.421 rows=0 loops=1)
+  Buffers: shared hit=15096
+  ->  Nested Loop  (cost=0.71..2556.39 rows=50 width=851) (actual time=9.420..9.420 rows=0 loops=1)
+        Buffers: shared hit=15096
+        ->  Subquery Scan on a  (cost=0.42..2173.01 rows=50 width=838) (actual time=9.419..9.419 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=15096
+              ->  Limit  (cost=0.42..2110.51 rows=5000 width=1180) (actual time=0.005..0.990 rows=5000 loops=1)
+                    Buffers: shared hit=922
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..421663.62 rows=999160 width=1180) (actual time=0.005..0.788 rows=5000 loops=1)
+                          Buffers: shared hit=922
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..7.67 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.178 ms
+Execution Time: 9.433 ms
+
+##### statement: probe
+PREPARE s AS
+SELECT count(*) FROM (SELECT x.id, x.created_at
+	    FROM articles x
+	    
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $1) c;
+EXECUTE s('5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Aggregate  (cost=315.77..315.78 rows=1 width=8) (actual time=0.845..0.845 rows=1 loops=1)
+  Buffers: shared hit=47
+  ->  Limit  (cost=0.42..253.27 rows=5000 width=24) (actual time=0.022..0.662 rows=5000 loops=1)
+        Buffers: shared hit=47
+        ->  Index Only Scan using articles_created_at_id_idx on articles x  (cost=0.42..50527.17 rows=999160 width=24) (actual time=0.022..0.448 rows=5000 loops=1)
+              Heap Fetches: 0
+              Buffers: shared hit=47
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=168
+Planning Time: 0.307 ms
+Execution Time: 0.864 ms
+
+--- run 2 (hangat) ---
+Aggregate  (cost=315.77..315.78 rows=1 width=8) (actual time=0.804..0.804 rows=1 loops=1)
+  Buffers: shared hit=47
+  ->  Limit  (cost=0.42..253.27 rows=5000 width=24) (actual time=0.006..0.623 rows=5000 loops=1)
+        Buffers: shared hit=47
+        ->  Index Only Scan using articles_created_at_id_idx on articles x  (cost=0.42..50527.17 rows=999160 width=24) (actual time=0.006..0.410 rows=5000 loops=1)
+              Heap Fetches: 0
+              Buffers: shared hit=47
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.033 ms
+Execution Time: 0.810 ms
+
+--- run 3 (hangat) ---
+Aggregate  (cost=315.77..315.78 rows=1 width=8) (actual time=0.823..0.823 rows=1 loops=1)
+  Buffers: shared hit=47
+  ->  Limit  (cost=0.42..253.27 rows=5000 width=24) (actual time=0.008..0.637 rows=5000 loops=1)
+        Buffers: shared hit=47
+        ->  Index Only Scan using articles_created_at_id_idx on articles x  (cost=0.42..50527.17 rows=999160 width=24) (actual time=0.007..0.420 rows=5000 loops=1)
+              Heap Fetches: 0
+              Buffers: shared hit=47
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.026 ms
+Execution Time: 0.829 ms
+
+##### statement: gin
+PREPARE s AS
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $1::text::tsquery
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $2) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC;
+EXECUTE s('''xorimax'' | ''xorimax''', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Sort  (cost=32427.95..32428.00 rows=21 width=851) (actual time=10.236..10.239 rows=21 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 46kB
+  Buffers: shared hit=5270
+  CTE hits
+    ->  Bitmap Heap Scan on articles h  (cost=103.28..31775.36 rows=9967 width=24) (actual time=1.929..7.522 rows=10000 loops=1)
+          Recheck Cond: (search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+          Heap Blocks: exact=5102
+          Buffers: shared hit=5117
+          ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=1.390..1.390 rows=10000 loops=1)
+                Index Cond: (search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+                Buffers: shared hit=15
+  ->  Nested Loop  (cost=468.78..652.12 rows=21 width=851) (actual time=10.141..10.205 rows=21 loops=1)
+        Buffers: shared hit=5264
+        ->  Nested Loop  (cost=468.49..645.62 rows=21 width=838) (actual time=10.127..10.154 rows=21 loops=1)
+              Buffers: shared hit=5201
+              ->  Limit  (cost=468.07..468.12 rows=21 width=24) (actual time=10.110..10.113 rows=21 loops=1)
+                    Buffers: shared hit=5117
+                    ->  Sort  (cost=468.07..492.98 rows=9967 width=24) (actual time=10.108..10.110 rows=21 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: top-N heapsort  Memory: 28kB
+                          Buffers: shared hit=5117
+                          ->  CTE Scan on hits  (cost=0.00..199.34 rows=9967 width=24) (actual time=1.931..9.369 rows=10000 loops=1)
+                                Buffers: shared hit=5117
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.001..0.002 rows=1 loops=21)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=84
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=338
+Planning Time: 0.884 ms
+Execution Time: 10.397 ms
+
+--- run 2 (hangat) ---
+Sort  (cost=32427.95..32428.00 rows=21 width=851) (actual time=8.378..8.380 rows=21 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 46kB
+  Buffers: shared hit=5264
+  CTE hits
+    ->  Bitmap Heap Scan on articles h  (cost=103.28..31775.36 rows=9967 width=24) (actual time=1.680..5.868 rows=10000 loops=1)
+          Recheck Cond: (search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+          Heap Blocks: exact=5102
+          Buffers: shared hit=5117
+          ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=1.129..1.129 rows=10000 loops=1)
+                Index Cond: (search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+                Buffers: shared hit=15
+  ->  Nested Loop  (cost=468.78..652.12 rows=21 width=851) (actual time=8.306..8.364 rows=21 loops=1)
+        Buffers: shared hit=5264
+        ->  Nested Loop  (cost=468.49..645.62 rows=21 width=838) (actual time=8.301..8.330 rows=21 loops=1)
+              Buffers: shared hit=5201
+              ->  Limit  (cost=468.07..468.12 rows=21 width=24) (actual time=8.284..8.287 rows=21 loops=1)
+                    Buffers: shared hit=5117
+                    ->  Sort  (cost=468.07..492.98 rows=9967 width=24) (actual time=8.283..8.284 rows=21 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: top-N heapsort  Memory: 28kB
+                          Buffers: shared hit=5117
+                          ->  CTE Scan on hits  (cost=0.00..199.34 rows=9967 width=24) (actual time=1.682..7.582 rows=10000 loops=1)
+                                Buffers: shared hit=5117
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.002..0.002 rows=1 loops=21)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=84
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31
+Planning Time: 0.314 ms
+Execution Time: 8.510 ms
+
+--- run 3 (hangat) ---
+Sort  (cost=32427.95..32428.00 rows=21 width=851) (actual time=8.244..8.246 rows=21 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 46kB
+  Buffers: shared hit=5264
+  CTE hits
+    ->  Bitmap Heap Scan on articles h  (cost=103.28..31775.36 rows=9967 width=24) (actual time=1.669..5.769 rows=10000 loops=1)
+          Recheck Cond: (search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+          Heap Blocks: exact=5102
+          Buffers: shared hit=5117
+          ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=1.136..1.136 rows=10000 loops=1)
+                Index Cond: (search_tsv @@ '''xorimax'' | ''xorimax'''::tsquery)
+                Buffers: shared hit=15
+  ->  Nested Loop  (cost=468.78..652.12 rows=21 width=851) (actual time=8.177..8.231 rows=21 loops=1)
+        Buffers: shared hit=5264
+        ->  Nested Loop  (cost=468.49..645.62 rows=21 width=838) (actual time=8.172..8.200 rows=21 loops=1)
+              Buffers: shared hit=5201
+              ->  Limit  (cost=468.07..468.12 rows=21 width=24) (actual time=8.157..8.160 rows=21 loops=1)
+                    Buffers: shared hit=5117
+                    ->  Sort  (cost=468.07..492.98 rows=9967 width=24) (actual time=8.156..8.157 rows=21 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: top-N heapsort  Memory: 28kB
+                          Buffers: shared hit=5117
+                          ->  CTE Scan on hits  (cost=0.00..199.34 rows=9967 width=24) (actual time=1.670..7.456 rows=10000 loops=1)
+                                Buffers: shared hit=5117
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.001..0.001 rows=1 loops=21)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=84
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31
+Planning Time: 0.318 ms
+Execution Time: 8.366 ms
+
+====================================================================================================
+Q5  keyword 'xorvanik' + author besar
+alur aplikasi: jendela   (jalur: jendela)
+====================================================================================================
+##### statement: jendela
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $2::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $3;
+EXECUTE s('Redaksi Nusantara', '''xorvanik'' | ''xorvanik''', '21', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=589.98..759.43 rows=21 width=851) (actual time=11.498..12.118 rows=21 loops=1)
+  Buffers: shared hit=4521, temp read=494 written=739
+  ->  Nested Loop  (cost=589.98..799.78 rows=26 width=851) (actual time=11.497..12.115 rows=21 loops=1)
+        Buffers: shared hit=4521, temp read=494 written=739
+        ->  Subquery Scan on a  (cost=589.69..591.79 rows=26 width=838) (actual time=11.489..12.085 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 226
+              Buffers: shared hit=4458, temp read=494 written=739
+              ->  Limit  (cost=589.69..590.04 rows=140 width=1180) (actual time=11.399..11.453 rows=247 loops=1)
+                    Buffers: shared hit=3735, temp read=494 written=739
+                    ->  Sort  (cost=589.69..590.04 rows=140 width=1180) (actual time=11.398..11.440 rows=247 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3735, temp read=494 written=739
+                          ->  Nested Loop  (cost=0.71..584.70 rows=140 width=1180) (actual time=0.025..4.500 rows=5040 loops=1)
+                                Buffers: shared hit=3729
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.013..0.014 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.010..1.743 rows=2520 loops=2)
+                                      Buffers: shared hit=3726
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.009..1.611 rows=2520 loops=2)
+                                            Index Cond: (author_id = authors.id)
+                                            Buffers: shared hit=3726
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.00 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=294
+Planning Time: 1.000 ms
+Execution Time: 12.765 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=589.98..759.43 rows=21 width=851) (actual time=7.979..8.519 rows=21 loops=1)
+  Buffers: shared hit=4492, temp read=494 written=739
+  ->  Nested Loop  (cost=589.98..799.78 rows=26 width=851) (actual time=7.978..8.517 rows=21 loops=1)
+        Buffers: shared hit=4492, temp read=494 written=739
+        ->  Subquery Scan on a  (cost=589.69..591.79 rows=26 width=838) (actual time=7.972..8.490 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 226
+              Buffers: shared hit=4429, temp read=494 written=739
+              ->  Limit  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.939..8.001 rows=247 loops=1)
+                    Buffers: shared hit=3729, temp read=494 written=739
+                    ->  Sort  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.939..7.989 rows=247 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3729, temp read=494 written=739
+                          ->  Nested Loop  (cost=0.71..584.70 rows=140 width=1180) (actual time=0.015..2.943 rows=5040 loops=1)
+                                Buffers: shared hit=3729
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.008..0.009 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.007..1.087 rows=2520 loops=2)
+                                      Buffers: shared hit=3726
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.006..0.970 rows=2520 loops=2)
+                                            Index Cond: (author_id = authors.id)
+                                            Buffers: shared hit=3726
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.00 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.326 ms
+Execution Time: 9.091 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=589.98..759.43 rows=21 width=851) (actual time=7.983..8.560 rows=21 loops=1)
+  Buffers: shared hit=4492, temp read=494 written=739
+  ->  Nested Loop  (cost=589.98..799.78 rows=26 width=851) (actual time=7.983..8.557 rows=21 loops=1)
+        Buffers: shared hit=4492, temp read=494 written=739
+        ->  Subquery Scan on a  (cost=589.69..591.79 rows=26 width=838) (actual time=7.976..8.529 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 226
+              Buffers: shared hit=4429, temp read=494 written=739
+              ->  Limit  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.941..7.993 rows=247 loops=1)
+                    Buffers: shared hit=3729, temp read=494 written=739
+                    ->  Sort  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.941..7.981 rows=247 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3729, temp read=494 written=739
+                          ->  Nested Loop  (cost=0.71..584.70 rows=140 width=1180) (actual time=0.012..2.915 rows=5040 loops=1)
+                                Buffers: shared hit=3729
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.006..0.007 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.007..1.066 rows=2520 loops=2)
+                                      Buffers: shared hit=3726
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.006..0.951 rows=2520 loops=2)
+                                            Index Cond: (author_id = authors.id)
+                                            Buffers: shared hit=3726
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.00 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.306 ms
+Execution Time: 9.197 ms
+
+====================================================================================================
+Q5b keyword langka 'xavimura' + author besar
+alur aplikasi: jendela -> probe -> gin   (jalur: gin)
+====================================================================================================
+##### statement: jendela
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $2::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $3;
+EXECUTE s('Redaksi Nusantara', '''xavimura'' | ''xavimura''', '21', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=589.98..600.09 rows=1 width=851) (actual time=29.327..29.330 rows=0 loops=1)
+  Buffers: shared hit=15256 read=2674, temp read=738 written=739
+  ->  Nested Loop  (cost=589.98..600.09 rows=1 width=851) (actual time=29.326..29.329 rows=0 loops=1)
+        Buffers: shared hit=15256 read=2674, temp read=738 written=739
+        ->  Subquery Scan on a  (cost=589.69..591.79 rows=1 width=838) (actual time=29.326..29.328 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=15256 read=2674, temp read=738 written=739
+              ->  Limit  (cost=589.69..590.04 rows=140 width=1180) (actual time=10.913..12.296 rows=5000 loops=1)
+                    Buffers: shared hit=3735, temp read=738 written=739
+                    ->  Sort  (cost=589.69..590.04 rows=140 width=1180) (actual time=10.912..12.046 rows=5000 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3735, temp read=738 written=739
+                          ->  Nested Loop  (cost=0.71..584.70 rows=140 width=1180) (actual time=0.022..4.302 rows=5040 loops=1)
+                                Buffers: shared hit=3729
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.011..0.012 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.010..1.654 rows=2520 loops=2)
+                                      Buffers: shared hit=3726
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.008..1.524 rows=2520 loops=2)
+                                            Index Cond: (author_id = authors.id)
+                                            Buffers: shared hit=3726
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=294
+Planning Time: 0.828 ms
+Execution Time: 29.963 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=589.98..600.09 rows=1 width=851) (actual time=19.277..19.280 rows=0 loops=1)
+  Buffers: shared hit=17901, temp read=738 written=739
+  ->  Nested Loop  (cost=589.98..600.09 rows=1 width=851) (actual time=19.276..19.278 rows=0 loops=1)
+        Buffers: shared hit=17901, temp read=738 written=739
+        ->  Subquery Scan on a  (cost=589.69..591.79 rows=1 width=838) (actual time=19.275..19.277 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=17901, temp read=738 written=739
+              ->  Limit  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.560..8.925 rows=5000 loops=1)
+                    Buffers: shared hit=3729, temp read=738 written=739
+                    ->  Sort  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.559..8.676 rows=5000 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3729, temp read=738 written=739
+                          ->  Nested Loop  (cost=0.71..584.70 rows=140 width=1180) (actual time=0.014..2.740 rows=5040 loops=1)
+                                Buffers: shared hit=3729
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.007..0.009 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.007..0.983 rows=2520 loops=2)
+                                      Buffers: shared hit=3726
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.006..0.879 rows=2520 loops=2)
+                                            Index Cond: (author_id = authors.id)
+                                            Buffers: shared hit=3726
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.313 ms
+Execution Time: 20.003 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=589.98..600.09 rows=1 width=851) (actual time=18.046..18.048 rows=0 loops=1)
+  Buffers: shared hit=17901, temp read=738 written=739
+  ->  Nested Loop  (cost=589.98..600.09 rows=1 width=851) (actual time=18.045..18.048 rows=0 loops=1)
+        Buffers: shared hit=17901, temp read=738 written=739
+        ->  Subquery Scan on a  (cost=589.69..591.79 rows=1 width=838) (actual time=18.045..18.047 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=17901, temp read=738 written=739
+              ->  Limit  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.705..8.898 rows=5000 loops=1)
+                    Buffers: shared hit=3729, temp read=738 written=739
+                    ->  Sort  (cost=589.69..590.04 rows=140 width=1180) (actual time=7.705..8.679 rows=5000 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3729, temp read=738 written=739
+                          ->  Nested Loop  (cost=0.71..584.70 rows=140 width=1180) (actual time=0.013..2.845 rows=5040 loops=1)
+                                Buffers: shared hit=3729
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.007..0.008 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.007..1.029 rows=2520 loops=2)
+                                      Buffers: shared hit=3726
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..285.49 rows=70 width=1180) (actual time=0.006..0.918 rows=2520 loops=2)
+                                            Index Cond: (author_id = authors.id)
+                                            Buffers: shared hit=3726
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.316 ms
+Execution Time: 18.728 ms
+
+##### statement: probe
+PREPARE s AS
+SELECT count(*) FROM (SELECT l.id, l.created_at
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.id, x.created_at
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $2
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $2) c;
+EXECUTE s('Redaksi Nusantara', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Aggregate  (cost=39.66..39.67 rows=1 width=8) (actual time=2.450..2.451 rows=1 loops=1)
+  Buffers: shared hit=85
+  ->  Limit  (cost=37.56..37.91 rows=140 width=24) (actual time=1.908..2.272 rows=5000 loops=1)
+        Buffers: shared hit=85
+        ->  Sort  (cost=37.56..37.91 rows=140 width=24) (actual time=1.908..2.059 rows=5000 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 547kB
+              Buffers: shared hit=85
+              ->  Nested Loop  (cost=4.73..32.57 rows=140 width=24) (actual time=0.040..1.272 rows=5040 loops=1)
+                    Buffers: shared hit=79
+                    ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.018..0.019 rows=2 loops=1)
+                          Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=3
+                          ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.010..0.011 rows=2 loops=1)
+                                Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                Buffers: shared hit=2
+                    ->  Limit  (cost=0.42..9.65 rows=70 width=24) (actual time=0.015..0.479 rows=2520 loops=2)
+                          Buffers: shared hit=76
+                          ->  Index Only Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..9.65 rows=70 width=24) (actual time=0.014..0.362 rows=2520 loops=2)
+                                Index Cond: (author_id = authors.id)
+                                Heap Fetches: 0
+                                Buffers: shared hit=76
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=235
+Planning Time: 0.666 ms
+Execution Time: 2.519 ms
+
+--- run 2 (hangat) ---
+Aggregate  (cost=39.66..39.67 rows=1 width=8) (actual time=2.209..2.211 rows=1 loops=1)
+  Buffers: shared hit=79
+  ->  Limit  (cost=37.56..37.91 rows=140 width=24) (actual time=1.667..2.032 rows=5000 loops=1)
+        Buffers: shared hit=79
+        ->  Sort  (cost=37.56..37.91 rows=140 width=24) (actual time=1.666..1.818 rows=5000 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 547kB
+              Buffers: shared hit=79
+              ->  Nested Loop  (cost=4.73..32.57 rows=140 width=24) (actual time=0.020..1.083 rows=5040 loops=1)
+                    Buffers: shared hit=79
+                    ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.011..0.013 rows=2 loops=1)
+                          Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=3
+                          ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.008..0.008 rows=2 loops=1)
+                                Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                Buffers: shared hit=2
+                    ->  Limit  (cost=0.42..9.65 rows=70 width=24) (actual time=0.008..0.386 rows=2520 loops=2)
+                          Buffers: shared hit=76
+                          ->  Index Only Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..9.65 rows=70 width=24) (actual time=0.007..0.274 rows=2520 loops=2)
+                                Index Cond: (author_id = authors.id)
+                                Heap Fetches: 0
+                                Buffers: shared hit=76
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.194 ms
+Execution Time: 2.271 ms
+
+--- run 3 (hangat) ---
+Aggregate  (cost=39.66..39.67 rows=1 width=8) (actual time=2.250..2.251 rows=1 loops=1)
+  Buffers: shared hit=79
+  ->  Limit  (cost=37.56..37.91 rows=140 width=24) (actual time=1.675..2.043 rows=5000 loops=1)
+        Buffers: shared hit=79
+        ->  Sort  (cost=37.56..37.91 rows=140 width=24) (actual time=1.674..1.825 rows=5000 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 547kB
+              Buffers: shared hit=79
+              ->  Nested Loop  (cost=4.73..32.57 rows=140 width=24) (actual time=0.020..1.128 rows=5040 loops=1)
+                    Buffers: shared hit=79
+                    ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.012..0.013 rows=2 loops=1)
+                          Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=3
+                          ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.009..0.010 rows=2 loops=1)
+                                Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                Buffers: shared hit=2
+                    ->  Limit  (cost=0.42..9.65 rows=70 width=24) (actual time=0.006..0.367 rows=2520 loops=2)
+                          Buffers: shared hit=76
+                          ->  Index Only Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..9.65 rows=70 width=24) (actual time=0.005..0.256 rows=2520 loops=2)
+                                Index Cond: (author_id = authors.id)
+                                Heap Fetches: 0
+                                Buffers: shared hit=76
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.171 ms
+Execution Time: 2.292 ms
+
+##### statement: gin
+PREPARE s AS
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $2::text::tsquery
+	  AND h.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $3) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC;
+EXECUTE s('Redaksi Nusantara', '''xavimura'' | ''xavimura''', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Sort  (cost=245.69..245.69 rows=1 width=851) (actual time=31.212..31.214 rows=1 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=3876
+  CTE hits
+    ->  Nested Loop  (cost=112.79..236.88 rows=1 width=24) (actual time=31.030..31.170 rows=1 loops=1)
+          Buffers: shared hit=3863
+          ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.011..0.012 rows=2 loops=1)
+                Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                Heap Blocks: exact=1
+                Buffers: shared hit=3
+                ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.008..0.009 rows=2 loops=1)
+                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                      Buffers: shared hit=2
+          ->  Bitmap Heap Scan on articles h  (cost=108.48..112.50 rows=1 width=40) (actual time=15.520..15.525 rows=0 loops=2)
+                Recheck Cond: ((author_id = authors.id) AND (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery))
+                Rows Removed by Index Recheck: 22
+                Heap Blocks: lossy=6
+                Buffers: shared hit=3860
+                ->  BitmapAnd  (cost=108.48..108.48 rows=1 width=0) (actual time=15.140..15.140 rows=0 loops=2)
+                      Buffers: shared hit=3791
+                      ->  Bitmap Index Scan on articles_author_created_at_id_idx  (cost=0.00..4.95 rows=70 width=0) (actual time=14.219..14.219 rows=150020 loops=2)
+                            Index Cond: (author_id = authors.id)
+                            Buffers: shared hit=3777
+                      ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.013..0.013 rows=10 loops=2)
+                            Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                            Buffers: shared hit=14
+  ->  Nested Loop  (cost=0.74..8.80 rows=1 width=851) (actual time=31.194..31.196 rows=1 loops=1)
+        Buffers: shared hit=3870
+        ->  Nested Loop  (cost=0.46..8.49 rows=1 width=838) (actual time=31.187..31.189 rows=1 loops=1)
+              Buffers: shared hit=3867
+              ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=31.180..31.181 rows=1 loops=1)
+                    Buffers: shared hit=3863
+                    ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=31.179..31.179 rows=1 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=3863
+                          ->  CTE Scan on hits  (cost=0.00..0.02 rows=1 width=24) (actual time=31.033..31.173 rows=1 loops=1)
+                                Buffers: shared hit=3863
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.006..0.006 rows=1 loops=1)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=4
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.006..0.006 rows=1 loops=1)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=3
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=357
+Planning Time: 1.054 ms
+Execution Time: 31.285 ms
+
+--- run 2 (hangat) ---
+Sort  (cost=245.69..245.69 rows=1 width=851) (actual time=29.615..29.618 rows=1 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=3847
+  CTE hits
+    ->  Nested Loop  (cost=112.79..236.88 rows=1 width=24) (actual time=29.236..29.597 rows=1 loops=1)
+          Buffers: shared hit=3840
+          ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.008..0.009 rows=2 loops=1)
+                Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                Heap Blocks: exact=1
+                Buffers: shared hit=3
+                ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.006..0.006 rows=2 loops=1)
+                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                      Buffers: shared hit=2
+          ->  Bitmap Heap Scan on articles h  (cost=108.48..112.50 rows=1 width=40) (actual time=14.624..14.628 rows=0 loops=2)
+                Recheck Cond: ((author_id = authors.id) AND (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery))
+                Rows Removed by Index Recheck: 22
+                Heap Blocks: lossy=6
+                Buffers: shared hit=3837
+                ->  BitmapAnd  (cost=108.48..108.48 rows=1 width=0) (actual time=14.297..14.297 rows=0 loops=2)
+                      Buffers: shared hit=3791
+                      ->  Bitmap Index Scan on articles_author_created_at_id_idx  (cost=0.00..4.95 rows=70 width=0) (actual time=13.352..13.352 rows=150020 loops=2)
+                            Index Cond: (author_id = authors.id)
+                            Buffers: shared hit=3777
+                      ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.011..0.011 rows=10 loops=2)
+                            Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                            Buffers: shared hit=14
+  ->  Nested Loop  (cost=0.74..8.80 rows=1 width=851) (actual time=29.611..29.613 rows=1 loops=1)
+        Buffers: shared hit=3847
+        ->  Nested Loop  (cost=0.46..8.49 rows=1 width=838) (actual time=29.607..29.608 rows=1 loops=1)
+              Buffers: shared hit=3844
+              ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=29.602..29.602 rows=1 loops=1)
+                    Buffers: shared hit=3840
+                    ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=29.601..29.601 rows=1 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=3840
+                          ->  CTE Scan on hits  (cost=0.00..0.02 rows=1 width=24) (actual time=29.238..29.597 rows=1 loops=1)
+                                Buffers: shared hit=3840
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.003..0.004 rows=1 loops=1)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=4
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.003..0.003 rows=1 loops=1)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=3
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=45
+Planning Time: 0.494 ms
+Execution Time: 29.642 ms
+
+--- run 3 (hangat) ---
+Sort  (cost=245.69..245.69 rows=1 width=851) (actual time=29.254..29.257 rows=1 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=3847
+  CTE hits
+    ->  Nested Loop  (cost=112.79..236.88 rows=1 width=24) (actual time=28.863..29.229 rows=1 loops=1)
+          Buffers: shared hit=3840
+          ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.008..0.009 rows=2 loops=1)
+                Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                Heap Blocks: exact=1
+                Buffers: shared hit=3
+                ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.006..0.006 rows=2 loops=1)
+                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                      Buffers: shared hit=2
+          ->  Bitmap Heap Scan on articles h  (cost=108.48..112.50 rows=1 width=40) (actual time=14.438..14.443 rows=0 loops=2)
+                Recheck Cond: ((author_id = authors.id) AND (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery))
+                Rows Removed by Index Recheck: 22
+                Heap Blocks: lossy=6
+                Buffers: shared hit=3837
+                ->  BitmapAnd  (cost=108.48..108.48 rows=1 width=0) (actual time=14.051..14.051 rows=0 loops=2)
+                      Buffers: shared hit=3791
+                      ->  Bitmap Index Scan on articles_author_created_at_id_idx  (cost=0.00..4.95 rows=70 width=0) (actual time=13.115..13.115 rows=150020 loops=2)
+                            Index Cond: (author_id = authors.id)
+                            Buffers: shared hit=3777
+                      ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.014..0.014 rows=10 loops=2)
+                            Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                            Buffers: shared hit=14
+  ->  Nested Loop  (cost=0.74..8.80 rows=1 width=851) (actual time=29.250..29.252 rows=1 loops=1)
+        Buffers: shared hit=3847
+        ->  Nested Loop  (cost=0.46..8.49 rows=1 width=838) (actual time=29.245..29.246 rows=1 loops=1)
+              Buffers: shared hit=3844
+              ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=29.239..29.240 rows=1 loops=1)
+                    Buffers: shared hit=3840
+                    ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=29.238..29.238 rows=1 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=3840
+                          ->  CTE Scan on hits  (cost=0.00..0.02 rows=1 width=24) (actual time=28.866..29.232 rows=1 loops=1)
+                                Buffers: shared hit=3840
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (actual time=0.004..0.004 rows=1 loops=1)
+                    Index Cond: (id = hits.id)
+                    Buffers: shared hit=4
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.003..0.003 rows=1 loops=1)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=3
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=45
+Planning Time: 0.458 ms
+Execution Time: 29.279 ms
+
+====================================================================================================
+Q6  keyword 'xorvanik', cursor di tengah
+alur aplikasi: jendela   (jalur: jendela)
+====================================================================================================
+##### statement: jendela
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT x.*
+	    FROM articles x
+	    WHERE (x.created_at, x.id) < ($1::timestamptz, $2::uuid)
+	    ORDER BY x.created_at DESC, x.id DESC
+	    LIMIT $5) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $3::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $4;
+EXECUTE s('2026-04-01 00:03:18.878214+00', '019d465a-08de-73be-9399-75bd20bef655', '''xorvanik'' | ''xorvanik''', '21', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.71..136.34 rows=21 width=851) (actual time=0.069..0.963 rows=21 loops=1)
+  Buffers: shared hit=745
+  ->  Nested Loop  (cost=0.71..6026.56 rows=933 width=851) (actual time=0.069..0.960 rows=21 loops=1)
+        Buffers: shared hit=745
+        ->  Subquery Scan on a  (cost=0.42..3591.66 rows=933 width=838) (actual time=0.062..0.901 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 212
+              Buffers: shared hit=682
+              ->  Limit  (cost=0.42..3529.16 rows=5000 width=1180) (actual time=0.009..0.089 rows=233 loops=1)
+                    Buffers: shared hit=51
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..352641.22 rows=499670 width=1180) (actual time=0.009..0.077 rows=233 loops=1)
+                          Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+                          Buffers: shared hit=51
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..2.61 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=281
+Planning Time: 0.695 ms
+Execution Time: 1.003 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.71..136.34 rows=21 width=851) (actual time=0.019..0.489 rows=21 loops=1)
+  Buffers: shared hit=722
+  ->  Nested Loop  (cost=0.71..6026.56 rows=933 width=851) (actual time=0.018..0.487 rows=21 loops=1)
+        Buffers: shared hit=722
+        ->  Subquery Scan on a  (cost=0.42..3591.66 rows=933 width=838) (actual time=0.016..0.453 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 212
+              Buffers: shared hit=659
+              ->  Limit  (cost=0.42..3529.16 rows=5000 width=1180) (actual time=0.006..0.062 rows=233 loops=1)
+                    Buffers: shared hit=51
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..352641.22 rows=499670 width=1180) (actual time=0.006..0.050 rows=233 loops=1)
+                          Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+                          Buffers: shared hit=51
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..2.61 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.159 ms
+Execution Time: 0.501 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.71..136.34 rows=21 width=851) (actual time=0.015..0.453 rows=21 loops=1)
+  Buffers: shared hit=722
+  ->  Nested Loop  (cost=0.71..6026.56 rows=933 width=851) (actual time=0.015..0.451 rows=21 loops=1)
+        Buffers: shared hit=722
+        ->  Subquery Scan on a  (cost=0.42..3591.66 rows=933 width=838) (actual time=0.013..0.423 rows=21 loops=1)
+              Filter: (a.search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 212
+              Buffers: shared hit=659
+              ->  Limit  (cost=0.42..3529.16 rows=5000 width=1180) (actual time=0.004..0.053 rows=233 loops=1)
+                    Buffers: shared hit=51
+                    ->  Index Scan using articles_created_at_id_idx on articles x  (cost=0.42..352641.22 rows=499670 width=1180) (actual time=0.004..0.042 rows=233 loops=1)
+                          Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+                          Buffers: shared hit=51
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..2.61 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=21)
+              Index Cond: (id = a.author_id)
+              Buffers: shared hit=63
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.136 ms
+Execution Time: 0.463 ms
+
+====================================================================================================
+Q6b keyword 'xavimura' + author besar, cursor di tengah
+alur aplikasi: jendela -> probe -> gin   (jalur: gin)
+====================================================================================================
+##### statement: jendela
+PREPARE s AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT l.*
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.*
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	  AND (x.created_at, x.id) < ($2::timestamptz, $3::uuid)
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $6
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $6) a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $4::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $5;
+EXECUTE s('Redaksi Nusantara', '2026-04-01 00:03:18.878214+00', '019d465a-08de-73be-9399-75bd20bef655', '''xavimura'' | ''xavimura''', '21', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=305.55..314.62 rows=1 width=851) (actual time=21.057..21.060 rows=0 loops=1)
+  Buffers: shared hit=17519, temp read=738 written=740
+  ->  Nested Loop  (cost=305.55..314.62 rows=1 width=851) (actual time=21.056..21.058 rows=0 loops=1)
+        Buffers: shared hit=17519, temp read=738 written=740
+        ->  Subquery Scan on a  (cost=305.26..306.31 rows=1 width=838) (actual time=21.056..21.057 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=17519, temp read=738 written=740
+              ->  Limit  (cost=305.26..305.43 rows=70 width=1180) (actual time=9.666..11.128 rows=5000 loops=1)
+                    Buffers: shared hit=3501, temp read=738 written=740
+                    ->  Sort  (cost=305.26..305.43 rows=70 width=1180) (actual time=9.666..10.909 rows=5000 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3501, temp read=738 written=740
+                          ->  Nested Loop  (cost=0.71..303.11 rows=70 width=1180) (actual time=0.034..3.329 rows=5025 loops=1)
+                                Buffers: shared hit=3495
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.013..0.022 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..145.04 rows=35 width=1180) (actual time=0.017..1.214 rows=2512 loops=2)
+                                      Buffers: shared hit=3492
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..145.04 rows=35 width=1180) (actual time=0.016..1.093 rows=2512 loops=2)
+                                            Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                            Buffers: shared hit=3492
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=286
+Planning Time: 0.873 ms
+Execution Time: 21.970 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=305.55..314.62 rows=1 width=851) (actual time=17.379..17.382 rows=0 loops=1)
+  Buffers: shared hit=17490, temp read=738 written=740
+  ->  Nested Loop  (cost=305.55..314.62 rows=1 width=851) (actual time=17.378..17.381 rows=0 loops=1)
+        Buffers: shared hit=17490, temp read=738 written=740
+        ->  Subquery Scan on a  (cost=305.26..306.31 rows=1 width=838) (actual time=17.378..17.380 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=17490, temp read=738 written=740
+              ->  Limit  (cost=305.26..305.43 rows=70 width=1180) (actual time=7.166..8.538 rows=5000 loops=1)
+                    Buffers: shared hit=3495, temp read=738 written=740
+                    ->  Sort  (cost=305.26..305.43 rows=70 width=1180) (actual time=7.165..8.332 rows=5000 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3495, temp read=738 written=740
+                          ->  Nested Loop  (cost=0.71..303.11 rows=70 width=1180) (actual time=0.017..2.528 rows=5025 loops=1)
+                                Buffers: shared hit=3495
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.009..0.010 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..145.04 rows=35 width=1180) (actual time=0.008..0.904 rows=2512 loops=2)
+                                      Buffers: shared hit=3492
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..145.04 rows=35 width=1180) (actual time=0.007..0.787 rows=2512 loops=2)
+                                            Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                            Buffers: shared hit=3492
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.322 ms
+Execution Time: 17.946 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=305.55..314.62 rows=1 width=851) (actual time=18.466..18.468 rows=0 loops=1)
+  Buffers: shared hit=17490, temp read=738 written=740
+  ->  Nested Loop  (cost=305.55..314.62 rows=1 width=851) (actual time=18.465..18.467 rows=0 loops=1)
+        Buffers: shared hit=17490, temp read=738 written=740
+        ->  Subquery Scan on a  (cost=305.26..306.31 rows=1 width=838) (actual time=18.464..18.466 rows=0 loops=1)
+              Filter: (a.search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+              Rows Removed by Filter: 5000
+              Buffers: shared hit=17490, temp read=738 written=740
+              ->  Limit  (cost=305.26..305.43 rows=70 width=1180) (actual time=7.503..8.969 rows=5000 loops=1)
+                    Buffers: shared hit=3495, temp read=738 written=740
+                    ->  Sort  (cost=305.26..305.43 rows=70 width=1180) (actual time=7.503..8.746 rows=5000 loops=1)
+                          Sort Key: x.created_at DESC, x.id DESC
+                          Sort Method: external merge  Disk: 5904kB
+                          Buffers: shared hit=3495, temp read=738 written=740
+                          ->  Nested Loop  (cost=0.71..303.11 rows=70 width=1180) (actual time=0.016..2.665 rows=5025 loops=1)
+                                Buffers: shared hit=3495
+                                ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.007..0.009 rows=2 loops=1)
+                                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                      Buffers: shared hit=3
+                                ->  Limit  (cost=0.42..145.04 rows=35 width=1180) (actual time=0.008..0.942 rows=2512 loops=2)
+                                      Buffers: shared hit=3492
+                                      ->  Index Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..145.04 rows=35 width=1180) (actual time=0.007..0.819 rows=2512 loops=2)
+                                            Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                            Buffers: shared hit=3492
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.309 ms
+Execution Time: 19.038 ms
+
+##### statement: probe
+PREPARE s AS
+SELECT count(*) FROM (SELECT l.id, l.created_at
+	    FROM (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text)) f
+	    CROSS JOIN LATERAL (
+	        SELECT x.id, x.created_at
+	        FROM articles x
+	        WHERE x.author_id = f.id
+	  AND (x.created_at, x.id) < ($2::timestamptz, $3::uuid)
+	        ORDER BY x.created_at DESC, x.id DESC
+	        LIMIT $4
+	    ) l
+	    ORDER BY l.created_at DESC, l.id DESC
+	    LIMIT $4) c;
+EXECUTE s('Redaksi Nusantara', '2026-04-01 00:03:18.878214+00', '019d465a-08de-73be-9399-75bd20bef655', '5000')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Aggregate  (cost=34.02..34.03 rows=1 width=8) (actual time=2.424..2.427 rows=1 loops=1)
+  Buffers: shared hit=75
+  ->  Limit  (cost=32.97..33.14 rows=70 width=24) (actual time=1.837..2.229 rows=5000 loops=1)
+        Buffers: shared hit=75
+        ->  Sort  (cost=32.97..33.14 rows=70 width=24) (actual time=1.837..1.998 rows=5000 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 546kB
+              Buffers: shared hit=75
+              ->  Nested Loop  (cost=4.73..30.82 rows=70 width=24) (actual time=0.049..1.220 rows=5025 loops=1)
+                    Buffers: shared hit=69
+                    ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.019..0.021 rows=2 loops=1)
+                          Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=3
+                          ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.010..0.011 rows=2 loops=1)
+                                Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                Buffers: shared hit=2
+                    ->  Limit  (cost=0.42..9.12 rows=35 width=24) (actual time=0.019..0.442 rows=2512 loops=2)
+                          Buffers: shared hit=66
+                          ->  Index Only Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..9.12 rows=35 width=24) (actual time=0.018..0.313 rows=2512 loops=2)
+                                Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                Heap Fetches: 0
+                                Buffers: shared hit=66
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=234
+Planning Time: 0.690 ms
+Execution Time: 2.488 ms
+
+--- run 2 (hangat) ---
+Aggregate  (cost=34.02..34.03 rows=1 width=8) (actual time=2.291..2.292 rows=1 loops=1)
+  Buffers: shared hit=69
+  ->  Limit  (cost=32.97..33.14 rows=70 width=24) (actual time=1.743..2.105 rows=5000 loops=1)
+        Buffers: shared hit=69
+        ->  Sort  (cost=32.97..33.14 rows=70 width=24) (actual time=1.743..1.890 rows=5000 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 546kB
+              Buffers: shared hit=69
+              ->  Nested Loop  (cost=4.73..30.82 rows=70 width=24) (actual time=0.020..1.122 rows=5025 loops=1)
+                    Buffers: shared hit=69
+                    ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.011..0.012 rows=2 loops=1)
+                          Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=3
+                          ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.007..0.008 rows=2 loops=1)
+                                Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                Buffers: shared hit=2
+                    ->  Limit  (cost=0.42..9.12 rows=35 width=24) (actual time=0.006..0.401 rows=2512 loops=2)
+                          Buffers: shared hit=66
+                          ->  Index Only Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..9.12 rows=35 width=24) (actual time=0.006..0.281 rows=2512 loops=2)
+                                Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                Heap Fetches: 0
+                                Buffers: shared hit=66
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.207 ms
+Execution Time: 2.353 ms
+
+--- run 3 (hangat) ---
+Aggregate  (cost=34.02..34.03 rows=1 width=8) (actual time=2.190..2.191 rows=1 loops=1)
+  Buffers: shared hit=69
+  ->  Limit  (cost=32.97..33.14 rows=70 width=24) (actual time=1.650..2.012 rows=5000 loops=1)
+        Buffers: shared hit=69
+        ->  Sort  (cost=32.97..33.14 rows=70 width=24) (actual time=1.650..1.799 rows=5000 loops=1)
+              Sort Key: x.created_at DESC, x.id DESC
+              Sort Method: quicksort  Memory: 546kB
+              Buffers: shared hit=69
+              ->  Nested Loop  (cost=4.73..30.82 rows=70 width=24) (actual time=0.019..1.098 rows=5025 loops=1)
+                    Buffers: shared hit=69
+                    ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.011..0.012 rows=2 loops=1)
+                          Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Heap Blocks: exact=1
+                          Buffers: shared hit=3
+                          ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.008..0.008 rows=2 loops=1)
+                                Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                                Buffers: shared hit=2
+                    ->  Limit  (cost=0.42..9.12 rows=35 width=24) (actual time=0.006..0.389 rows=2512 loops=2)
+                          Buffers: shared hit=66
+                          ->  Index Only Scan using articles_author_created_at_id_idx on articles x  (cost=0.42..9.12 rows=35 width=24) (actual time=0.005..0.270 rows=2512 loops=2)
+                                Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                                Heap Fetches: 0
+                                Buffers: shared hit=66
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning Time: 0.216 ms
+Execution Time: 2.231 ms
+
+##### statement: gin
+PREPARE s AS
+WITH hits AS MATERIALIZED (
+	    SELECT h.id, h.created_at FROM articles h
+	    WHERE h.search_tsv @@ $4::text::tsquery
+	  AND h.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+	  AND (h.created_at, h.id) < ($2::timestamptz, $3::uuid)
+	)
+	SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM (SELECT id FROM hits ORDER BY created_at DESC, id DESC LIMIT $5) t
+	JOIN articles a ON a.id = t.id JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC;
+EXECUTE s('Redaksi Nusantara', '2026-04-01 00:03:18.878214+00', '019d465a-08de-73be-9399-75bd20bef655', '''xavimura'' | ''xavimura''', '21')
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Sort  (cost=242.86..242.86 rows=1 width=851) (actual time=17.185..17.188 rows=0 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=2084
+  CTE hits
+    ->  Nested Loop  (cost=111.36..234.05 rows=1 width=24) (actual time=17.160..17.161 rows=0 loops=1)
+          Buffers: shared hit=2078
+          ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.011..0.012 rows=2 loops=1)
+                Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                Heap Blocks: exact=1
+                Buffers: shared hit=3
+                ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.008..0.009 rows=2 loops=1)
+                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                      Buffers: shared hit=2
+          ->  Bitmap Heap Scan on articles h  (cost=107.06..111.08 rows=1 width=40) (actual time=8.523..8.523 rows=0 loops=2)
+                Recheck Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)) AND (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery))
+                Rows Removed by Index Recheck: 8
+                Heap Blocks: lossy=3
+                Buffers: shared hit=2075
+                ->  BitmapAnd  (cost=107.06..107.06 rows=1 width=0) (actual time=8.324..8.324 rows=0 loops=2)
+                      Buffers: shared hit=2041
+                      ->  Bitmap Index Scan on articles_author_created_at_id_idx  (cost=0.00..4.77 rows=35 width=0) (actual time=7.696..7.696 rows=80859 loops=2)
+                            Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                            Buffers: shared hit=2027
+                      ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.013..0.013 rows=10 loops=2)
+                            Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                            Buffers: shared hit=14
+  ->  Nested Loop  (cost=0.74..8.80 rows=1 width=851) (actual time=17.168..17.168 rows=0 loops=1)
+        Buffers: shared hit=2078
+        ->  Nested Loop  (cost=0.46..8.49 rows=1 width=838) (actual time=17.167..17.168 rows=0 loops=1)
+              Buffers: shared hit=2078
+              ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=17.167..17.167 rows=0 loops=1)
+                    Buffers: shared hit=2078
+                    ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=17.166..17.166 rows=0 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=2078
+                          ->  CTE Scan on hits  (cost=0.00..0.02 rows=1 width=24) (actual time=17.161..17.161 rows=0 loops=1)
+                                Buffers: shared hit=2078
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (never executed)
+                    Index Cond: (id = hits.id)
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=349
+Planning Time: 1.110 ms
+Execution Time: 17.262 ms
+
+--- run 2 (hangat) ---
+Sort  (cost=242.86..242.86 rows=1 width=851) (actual time=15.991..15.994 rows=0 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=2055
+  CTE hits
+    ->  Nested Loop  (cost=111.36..234.05 rows=1 width=24) (actual time=15.985..15.986 rows=0 loops=1)
+          Buffers: shared hit=2055
+          ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.008..0.009 rows=2 loops=1)
+                Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                Heap Blocks: exact=1
+                Buffers: shared hit=3
+                ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.006..0.006 rows=2 loops=1)
+                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                      Buffers: shared hit=2
+          ->  Bitmap Heap Scan on articles h  (cost=107.06..111.08 rows=1 width=40) (actual time=7.874..7.874 rows=0 loops=2)
+                Recheck Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)) AND (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery))
+                Rows Removed by Index Recheck: 8
+                Heap Blocks: lossy=3
+                Buffers: shared hit=2052
+                ->  BitmapAnd  (cost=107.06..107.06 rows=1 width=0) (actual time=7.725..7.725 rows=0 loops=2)
+                      Buffers: shared hit=2041
+                      ->  Bitmap Index Scan on articles_author_created_at_id_idx  (cost=0.00..4.77 rows=35 width=0) (actual time=7.100..7.100 rows=80859 loops=2)
+                            Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                            Buffers: shared hit=2027
+                      ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.011..0.011 rows=10 loops=2)
+                            Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                            Buffers: shared hit=14
+  ->  Nested Loop  (cost=0.74..8.80 rows=1 width=851) (actual time=15.989..15.990 rows=0 loops=1)
+        Buffers: shared hit=2055
+        ->  Nested Loop  (cost=0.46..8.49 rows=1 width=838) (actual time=15.989..15.990 rows=0 loops=1)
+              Buffers: shared hit=2055
+              ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=15.989..15.989 rows=0 loops=1)
+                    Buffers: shared hit=2055
+                    ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=15.988..15.988 rows=0 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=2055
+                          ->  CTE Scan on hits  (cost=0.00..0.02 rows=1 width=24) (actual time=15.986..15.986 rows=0 loops=1)
+                                Buffers: shared hit=2055
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (never executed)
+                    Index Cond: (id = hits.id)
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=45
+Planning Time: 0.513 ms
+Execution Time: 16.018 ms
+
+--- run 3 (hangat) ---
+Sort  (cost=242.86..242.86 rows=1 width=851) (actual time=16.407..16.410 rows=0 loops=1)
+  Sort Key: a.created_at DESC, a.id DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=2055
+  CTE hits
+    ->  Nested Loop  (cost=111.36..234.05 rows=1 width=24) (actual time=16.401..16.403 rows=0 loops=1)
+          Buffers: shared hit=2055
+          ->  Bitmap Heap Scan on authors  (cost=4.31..11.87 rows=2 width=16) (actual time=0.008..0.010 rows=2 loops=1)
+                Recheck Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                Heap Blocks: exact=1
+                Buffers: shared hit=3
+                ->  Bitmap Index Scan on authors_name_normalized_idx  (cost=0.00..4.30 rows=2 width=0) (actual time=0.006..0.006 rows=2 loops=1)
+                      Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                      Buffers: shared hit=2
+          ->  Bitmap Heap Scan on articles h  (cost=107.06..111.08 rows=1 width=40) (actual time=8.078..8.079 rows=0 loops=2)
+                Recheck Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)) AND (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery))
+                Rows Removed by Index Recheck: 8
+                Heap Blocks: lossy=3
+                Buffers: shared hit=2052
+                ->  BitmapAnd  (cost=107.06..107.06 rows=1 width=0) (actual time=7.930..7.930 rows=0 loops=2)
+                      Buffers: shared hit=2041
+                      ->  Bitmap Index Scan on articles_author_created_at_id_idx  (cost=0.00..4.77 rows=35 width=0) (actual time=7.329..7.329 rows=80859 loops=2)
+                            Index Cond: ((author_id = authors.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                            Buffers: shared hit=2027
+                      ->  Bitmap Index Scan on articles_search_tsv_idx  (cost=0.00..100.79 rows=9967 width=0) (actual time=0.011..0.011 rows=10 loops=2)
+                            Index Cond: (search_tsv @@ '''xavimura'' | ''xavimura'''::tsquery)
+                            Buffers: shared hit=14
+  ->  Nested Loop  (cost=0.74..8.80 rows=1 width=851) (actual time=16.405..16.406 rows=0 loops=1)
+        Buffers: shared hit=2055
+        ->  Nested Loop  (cost=0.46..8.49 rows=1 width=838) (actual time=16.405..16.405 rows=0 loops=1)
+              Buffers: shared hit=2055
+              ->  Limit  (cost=0.03..0.04 rows=1 width=24) (actual time=16.404..16.405 rows=0 loops=1)
+                    Buffers: shared hit=2055
+                    ->  Sort  (cost=0.03..0.04 rows=1 width=24) (actual time=16.403..16.404 rows=0 loops=1)
+                          Sort Key: hits.created_at DESC, hits.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=2055
+                          ->  CTE Scan on hits  (cost=0.00..0.02 rows=1 width=24) (actual time=16.402..16.402 rows=0 loops=1)
+                                Buffers: shared hit=2055
+              ->  Index Scan using articles_pkey on articles a  (cost=0.42..8.44 rows=1 width=838) (never executed)
+                    Index Cond: (id = hits.id)
+        ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (never executed)
+              Index Cond: (id = a.author_id)
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=45
+Planning Time: 0.467 ms
+Execution Time: 16.433 ms
+

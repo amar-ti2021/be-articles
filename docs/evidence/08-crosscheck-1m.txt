@@ -1,0 +1,136 @@
+OK   kata=yang       author=none   halaman=1 baris=21
+OK   kata=yang       author=none   halaman=2 baris=21
+OK   kata=yang       author=big    halaman=1 baris=21
+OK   kata=yang       author=big    halaman=2 baris=21
+OK   kata=yang       author=p50    halaman=1 baris=21
+OK   kata=yang       author=p50    halaman=2 baris=21
+OK   kata=yang       author=p5000  halaman=1 baris=21
+OK   kata=yang       author=p5000  halaman=2 baris=21
+OK   kata=the        author=none   halaman=1 baris=21
+OK   kata=the        author=none   halaman=2 baris=21
+OK   kata=the        author=big    halaman=1 baris=21
+OK   kata=the        author=big    halaman=2 baris=21
+OK   kata=the        author=p50    halaman=1 baris=21
+OK   kata=the        author=p50    halaman=2 baris=16
+OK   kata=the        author=p5000  halaman=1 baris=21
+OK   kata=the        author=p5000  halaman=2 baris=21
+OK   kata=aplikasi   author=none   halaman=1 baris=21
+OK   kata=aplikasi   author=none   halaman=2 baris=21
+OK   kata=aplikasi   author=big    halaman=1 baris=21
+OK   kata=aplikasi   author=big    halaman=2 baris=21
+OK   kata=aplikasi   author=p50    halaman=1 baris= 4
+OK   kata=aplikasi   author=p5000  halaman=1 baris=21
+OK   kata=aplikasi   author=p5000  halaman=2 baris=21
+OK   kata=pemerintah author=none   halaman=1 baris=21
+OK   kata=pemerintah author=none   halaman=2 baris=21
+OK   kata=pemerintah author=big    halaman=1 baris=21
+OK   kata=pemerintah author=big    halaman=2 baris=21
+OK   kata=pemerintah author=p50    halaman=1 baris= 4
+OK   kata=pemerintah author=p5000  halaman=1 baris=21
+OK   kata=pemerintah author=p5000  halaman=2 baris=21
+OK   kata=jakarta    author=none   halaman=1 baris=21
+OK   kata=jakarta    author=none   halaman=2 baris=21
+OK   kata=jakarta    author=big    halaman=1 baris=21
+OK   kata=jakarta    author=big    halaman=2 baris=21
+OK   kata=jakarta    author=p50    halaman=1 baris= 0
+OK   kata=jakarta    author=p5000  halaman=1 baris=21
+OK   kata=jakarta    author=p5000  halaman=2 baris=21
+OK   kata=government author=none   halaman=1 baris=21
+OK   kata=government author=none   halaman=2 baris=21
+OK   kata=government author=big    halaman=1 baris=21
+OK   kata=government author=big    halaman=2 baris=21
+OK   kata=government author=p50    halaman=1 baris= 0
+OK   kata=government author=p5000  halaman=1 baris=21
+OK   kata=government author=p5000  halaman=2 baris=21
+OK   kata=xorvanik   author=none   halaman=1 baris=21
+OK   kata=xorvanik   author=none   halaman=2 baris=21
+OK   kata=xorvanik   author=big    halaman=1 baris=21
+OK   kata=xorvanik   author=big    halaman=2 baris=21
+OK   kata=xorvanik   author=p50    halaman=1 baris= 4
+OK   kata=xorvanik   author=p5000  halaman=1 baris=21
+OK   kata=xorvanik   author=p5000  halaman=2 baris=21
+OK   kata=qeltrasi   author=none   halaman=1 baris=21
+OK   kata=qeltrasi   author=none   halaman=2 baris=21
+OK   kata=qeltrasi   author=big    halaman=1 baris=21
+OK   kata=qeltrasi   author=big    halaman=2 baris=21
+OK   kata=qeltrasi   author=p50    halaman=1 baris= 1
+OK   kata=qeltrasi   author=p5000  halaman=1 baris=21
+OK   kata=qeltrasi   author=p5000  halaman=2 baris=21
+OK   kata=quendoral  author=none   halaman=1 baris=21
+OK   kata=quendoral  author=none   halaman=2 baris=21
+OK   kata=quendoral  author=big    halaman=1 baris=21
+OK   kata=quendoral  author=big    halaman=2 baris=21
+OK   kata=quendoral  author=p50    halaman=1 baris= 0
+OK   kata=quendoral  author=p5000  halaman=1 baris= 3
+OK   kata=xavimura   author=none   halaman=1 baris=10
+OK   kata=xavimura   author=big    halaman=1 baris= 1
+OK   kata=xavimura   author=p50    halaman=1 baris= 0
+OK   kata=xavimura   author=p5000  halaman=1 baris= 0
+OK   kata=zxqvium    author=none   halaman=1 baris= 0
+OK   kata=zxqvium    author=big    halaman=1 baris= 0
+OK   kata=zxqvium    author=p50    halaman=1 baris= 0
+OK   kata=zxqvium    author=p5000  halaman=1 baris= 0
+OK   kata=qrelundo   author=none   halaman=1 baris=21
+OK   kata=qrelundo   author=none   halaman=2 baris=21
+OK   kata=qrelundo   author=big    halaman=1 baris=21
+OK   kata=qrelundo   author=big    halaman=2 baris=21
+OK   kata=qrelundo   author=p50    halaman=1 baris= 0
+OK   kata=qrelundo   author=p5000  halaman=1 baris=21
+OK   kata=qrelundo   author=p5000  halaman=2 baris=12
+OK   kata=xorimax    author=none   halaman=1 baris=21
+OK   kata=xorimax    author=none   halaman=2 baris=21
+OK   kata=xorimax    author=big    halaman=1 baris=21
+OK   kata=xorimax    author=big    halaman=2 baris=21
+OK   kata=xorimax    author=p50    halaman=1 baris= 0
+OK   kata=xorimax    author=p5000  halaman=1 baris=21
+OK   kata=xorimax    author=p5000  halaman=2 baris=21
+OK   kata=qaldenor   author=none   halaman=1 baris=21
+OK   kata=qaldenor   author=none   halaman=2 baris=21
+OK   kata=qaldenor   author=big    halaman=1 baris=21
+OK   kata=qaldenor   author=big    halaman=2 baris=21
+OK   kata=qaldenor   author=p50    halaman=1 baris= 0
+OK   kata=qaldenor   author=p5000  halaman=1 baris=21
+OK   kata=qaldenor   author=p5000  halaman=2 baris=21
+OK   kata=xelitrun   author=none   halaman=1 baris=21
+OK   kata=xelitrun   author=none   halaman=2 baris=21
+OK   kata=xelitrun   author=big    halaman=1 baris=21
+OK   kata=xelitrun   author=big    halaman=2 baris=21
+OK   kata=xelitrun   author=p50    halaman=1 baris= 0
+OK   kata=xelitrun   author=p5000  halaman=1 baris=21
+OK   kata=xelitrun   author=p5000  halaman=2 baris=21
+OK   kata=xandikor   author=none   halaman=1 baris=10
+OK   kata=xandikor   author=big    halaman=1 baris= 5
+OK   kata=xandikor   author=p50    halaman=1 baris= 0
+OK   kata=xandikor   author=p5000  halaman=1 baris= 0
+OK   kata=qmerlika   author=none   halaman=1 baris=10
+OK   kata=qmerlika   author=big    halaman=1 baris= 0
+OK   kata=qmerlika   author=p50    halaman=1 baris= 0
+OK   kata=qmerlika   author=p5000  halaman=1 baris= 0
+OK   kata=qrindavo   author=none   halaman=1 baris=21
+OK   kata=qrindavo   author=none   halaman=2 baris=21
+OK   kata=qrindavo   author=big    halaman=1 baris=21
+OK   kata=qrindavo   author=big    halaman=2 baris=21
+OK   kata=qrindavo   author=p50    halaman=1 baris= 0
+OK   kata=qrindavo   author=p5000  halaman=1 baris= 0
+OK   kata=xastelor   author=none   halaman=1 baris=21
+OK   kata=xastelor   author=none   halaman=2 baris=21
+OK   kata=xastelor   author=big    halaman=1 baris= 0
+OK   kata=xastelor   author=p50    halaman=1 baris= 1
+OK   kata=xastelor   author=p5000  halaman=1 baris=21
+OK   kata=xastelor   author=p5000  halaman=2 baris=21
+OK   kata=xenolga    author=none   halaman=1 baris=10
+OK   kata=xenolga    author=big    halaman=1 baris=10
+OK   kata=xenolga    author=p50    halaman=1 baris= 0
+OK   kata=xenolga    author=p5000  halaman=1 baris= 0
+OK   kata=qbiratem   author=none   halaman=1 baris=21
+OK   kata=qbiratem   author=none   halaman=2 baris=21
+OK   kata=qbiratem   author=big    halaman=1 baris= 0
+OK   kata=qbiratem   author=p50    halaman=1 baris= 0
+OK   kata=qbiratem   author=p5000  halaman=1 baris= 0
+OK   kata=qlimerak   author=none   halaman=1 baris=21
+OK   kata=qlimerak   author=none   halaman=2 baris=21
+OK   kata=qlimerak   author=big    halaman=1 baris= 0
+OK   kata=qlimerak   author=p50    halaman=1 baris= 0
+OK   kata=qlimerak   author=p5000  halaman=1 baris=21
+OK   kata=qlimerak   author=p5000  halaman=2 baris=21
+RINGKASAN: 135 dari 135 pemeriksaan identik

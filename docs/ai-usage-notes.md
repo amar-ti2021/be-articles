@@ -39,8 +39,9 @@ tetapi penyebabnya bukan jumlah cocok semata: statistik tsvector hanya mengenal 
 sekitar 0,5-1%, serta mengasumsikan sebaran waktu seragam. Kata yang cocok di kurang dari 21 artikel, atau yang cocoknya menumpuk di waktu lama, tidak
 pernah memenuhi `LIMIT`. Perbedaan frekuensi yang sama (1%) memberi hasil 0,3 ms (`qrelundo`, 14 hari terakhir) sampai 2.266 ms (`xorimax`, waktu tertua).
 
-**Tindakan pengganti:** AI mengakui klaim terlalu kuat, mengukur matriks pada data nyata, lalu memprototipkan strategi jendela terbatas dengan
-cadangan GIN (`docs/evidence/07-prototype-strategies.txt`) yang mengubah kasus terburuk dari sekitar 2,4 detik menjadi sekitar 10 ms.
+**Tindakan pengganti:** AI mengakui klaim terlalu kuat, mengukur matriks pada data nyata, memprototipkan strategi jendela terbatas dengan cadangan GIN
+(`docs/evidence/07-prototype-strategies.txt`), dan setelah disetujui user menerapkannya. Kasus terburuk dari 85 kombinasi turun dari 2.582 ms ke 79 ms,
+dengan id hasil identik pada 135 pemeriksaan di data 1.000.000 artikel (`docs/evidence/08-*`, `docs/query-plans.md`). Sembilan kombinasi justru melambat 8-18 ms; itu dicatat, bukan disembunyikan.
 
 ## Kandidat kegagalan AI nyata #2: test yang ditulis AI tidak mendeteksi kode yang rusak
 
