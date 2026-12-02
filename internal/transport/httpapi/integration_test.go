@@ -370,10 +370,21 @@ func TestHTTPBodyLimitAndHealth(t *testing.T) {
 	api := newLiveAPI(t)
 	budi := api.seed("Budi")
 
-	// 100.000 karakter dengan escape penuh (\u0001 = 6 byte per karakter): ~600 KB, di bawah 2 MiB, harus diterima.
-	body := strings.Repeat("\u0001", 100000)
-	if res := api.do("POST", "/articles", map[string]string{"author_id": budi.String(), "title": "kontrol", "body": body}); res.status != 201 {
-		t.Errorf("body 100.000 karakter ber-escape ditolak: %d %.200s", res.status, res.raw)
+	// Kasus terburuk batas karakter: 100.000 emoji (1 karakter masing-masing) yang dikirim sebagai pasangan surrogat
+	// ter-escape, 12 byte per karakter = 1.200.000 byte, di bawah 2 MiB. Literal dirakit dari kode titik agar tidak
+	// bergantung pada cara berkas sumber menulis escape.
+	bs := string(rune(92))
+	pair := bs + "ud83d" + bs + "ude00"
+	worst := `{"author_id":"` + budi.String() + `","title":"kontrol","body":"` + strings.Repeat(pair, 100000) + `"}`
+	if len(worst) < 1_200_000 || len(worst) > 2<<20 {
+		t.Fatalf("ukuran kasus terburuk = %d byte, di luar dugaan", len(worst))
+	}
+	res := api.do("POST", "/articles", worst)
+	if res.status != 201 {
+		t.Fatalf("body 100.000 karakter ber-escape penuh (%d byte) ditolak: %d %.200s", len(worst), res.status, res.raw)
+	}
+	if got := []rune(res.json["body"].(string)); len(got) != 100000 || got[0] != '😀' {
+		t.Errorf("body tersimpan = %d karakter", len(got))
 	}
 	// Di atas 2 MiB: 413.
 	huge := `{"author_id":"` + budi.String() + `","title":"t","body":"` + strings.Repeat("a", 2<<20) + `"}`

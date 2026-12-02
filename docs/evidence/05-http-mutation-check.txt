@@ -16,3 +16,8 @@
 
 Berkas asli: semua test lolos. Catatan: test escape HTML awalnya salah karena literal escape ter-decode saat berkas
 ditulis (membandingkan hal yang salah); diperbaiki sebelum mutasi H1 dijalankan.
+
+[H11] batas body 1 MiB (nilai lama sebelum dinaikkan ke 2 MiB) -> TestHTTPBodyLimitAndHealth
+        Test memakai kasus terburuk nyata: 100.000 emoji dikirim sebagai pasangan surrogat ter-escape
+        (12 byte/karakter = 1.200.000 byte). Versi awal test ini memakai \u0001 (6 byte/karakter, ~600 KB)
+        dan TIDAK akan menangkap mutasi ini; ditemukan saat membaca ulang klaim "~1,2 MB" di dokumen.

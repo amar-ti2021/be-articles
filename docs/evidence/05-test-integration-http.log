@@ -1,9 +1,10 @@
+?   	article-be/cmd/api	[no test files]
 ?   	article-be/cmd/migrate	[no test files]
 === RUN   TestPostgresDetailsStayInAdapter
-    boundary_test.go:68: memeriksa 16 berkas .go di luar adapter
+    boundary_test.go:68: memeriksa 17 berkas .go di luar adapter
 --- PASS: TestPostgresDetailsStayInAdapter (0.00s)
 PASS
-ok  	article-be/internal/archtest	0.013s
+ok  	article-be/internal/archtest	0.004s
 === RUN   TestCursorRoundTripKeepsMicrosecondPrecision
 --- PASS: TestCursorRoundTripKeepsMicrosecondPrecision (0.00s)
 === RUN   TestParseCursorRejectsBadTokens
@@ -137,9 +138,9 @@ ok  	article-be/internal/archtest	0.013s
 === RUN   TestUpdateArticlePassesNotFoundThrough
 --- PASS: TestUpdateArticlePassesNotFoundThrough (0.00s)
 PASS
-ok  	article-be/internal/article	0.005s
+ok  	article-be/internal/article	0.007s
 === RUN   TestMigrateDownRemovesSchemaAndReapplies
---- PASS: TestMigrateDownRemovesSchemaAndReapplies (0.09s)
+--- PASS: TestMigrateDownRemovesSchemaAndReapplies (0.16s)
 === RUN   TestTextSearchConfigsExist
 --- PASS: TestTextSearchConfigsExist (0.01s)
 === RUN   TestStopwordBehaviourMatchesDecision
@@ -247,9 +248,9 @@ ok  	article-be/internal/article	0.005s
     fts_limits_test.go:135: tersimpan=33 karakter | terindeks=7 lexeme (baseline judul saja=1), 109 byte tsvector
 === RUN   TestStoredVersusIndexedVersusFindable/emoji_keycap_1_+_VS16_+_keycap
     fts_limits_test.go:135: tersimpan=17 karakter | terindeks=5 lexeme (baseline judul saja=1), 85 byte tsvector
---- PASS: TestStoredVersusIndexedVersusFindable (0.18s)
+--- PASS: TestStoredVersusIndexedVersusFindable (0.16s)
     --- PASS: TestStoredVersusIndexedVersusFindable/teks_biasa (0.00s)
-    --- PASS: TestStoredVersusIndexedVersusFindable/kata_di_posisi_20.001_(di_atas_batas_posisi_16383) (0.04s)
+    --- PASS: TestStoredVersusIndexedVersusFindable/kata_di_posisi_20.001_(di_atas_batas_posisi_16383) (0.03s)
     --- PASS: TestStoredVersusIndexedVersusFindable/token_ASCII_2046_byte (0.00s)
     --- PASS: TestStoredVersusIndexedVersusFindable/token_ASCII_2047_byte_(diabaikan) (0.00s)
     --- PASS: TestStoredVersusIndexedVersusFindable/token_multibyte_1023_karakter_=_2046_byte (0.00s)
@@ -261,21 +262,21 @@ ok  	article-be/internal/article	0.005s
     --- PASS: TestStoredVersusIndexedVersusFindable/emoji_keycap_1_+_VS16_+_keycap (0.00s)
 === RUN   TestWorstCaseTsvectorSizeStaysUnderPostgresLimit
     fts_limits_test.go:182: 50.000 token CJK unik: 50001 lexeme; tsvector 632786 byte mentah, 405293 byte tersimpan
---- PASS: TestWorstCaseTsvectorSizeStaysUnderPostgresLimit (0.21s)
+--- PASS: TestWorstCaseTsvectorSizeStaysUnderPostgresLimit (0.18s)
 === RUN   TestQuerySideDropsTermsWithoutLexemes
 === RUN   TestQuerySideDropsTermsWithoutLexemes/emoji_saja
 === RUN   TestQuerySideDropsTermsWithoutLexemes/kata_dan_emoji
 === RUN   TestQuerySideDropsTermsWithoutLexemes/kata_3000_huruf
 === RUN   TestQuerySideDropsTermsWithoutLexemes/kata_dan_token_3000_huruf
 === RUN   TestQuerySideDropsTermsWithoutLexemes/tanda_baca_saja
---- PASS: TestQuerySideDropsTermsWithoutLexemes (0.06s)
-    --- PASS: TestQuerySideDropsTermsWithoutLexemes/emoji_saja (0.00s)
+--- PASS: TestQuerySideDropsTermsWithoutLexemes (0.11s)
+    --- PASS: TestQuerySideDropsTermsWithoutLexemes/emoji_saja (0.01s)
     --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_dan_emoji (0.00s)
     --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_3000_huruf (0.00s)
     --- PASS: TestQuerySideDropsTermsWithoutLexemes/kata_dan_token_3000_huruf (0.00s)
     --- PASS: TestQuerySideDropsTermsWithoutLexemes/tanda_baca_saja (0.00s)
 === RUN   TestMigrateAppliesSchemaAndIsRepeatable
---- PASS: TestMigrateAppliesSchemaAndIsRepeatable (0.10s)
+--- PASS: TestMigrateAppliesSchemaAndIsRepeatable (0.15s)
 === RUN   TestConstraints
 === RUN   TestConstraints/title_kosong_ditolak
 === RUN   TestConstraints/title_256_karakter_ditolak
@@ -289,7 +290,7 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestConstraints/updated_at_tidak_boleh_sebelum_created_at
 === RUN   TestConstraints/nama_author_boleh_sama_(tidak_unik)
 === RUN   TestConstraints/nama_author_201_karakter_ditolak
---- PASS: TestConstraints (0.11s)
+--- PASS: TestConstraints (0.09s)
     --- PASS: TestConstraints/title_kosong_ditolak (0.00s)
     --- PASS: TestConstraints/title_256_karakter_ditolak (0.00s)
     --- PASS: TestConstraints/title_255_karakter_diterima (0.00s)
@@ -303,7 +304,7 @@ ok  	article-be/internal/article	0.005s
     --- PASS: TestConstraints/nama_author_boleh_sama_(tidak_unik) (0.00s)
     --- PASS: TestConstraints/nama_author_201_karakter_ditolak (0.00s)
 === RUN   TestSearchColumnFollowsEdits
---- PASS: TestSearchColumnFollowsEdits (0.10s)
+--- PASS: TestSearchColumnFollowsEdits (0.07s)
 === RUN   TestNormalizeAuthorName
 === RUN   TestNormalizeAuthorName/huruf_kecil
 === RUN   TestNormalizeAuthorName/spasi_tepi_dan_berulang
@@ -314,7 +315,7 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestNormalizeAuthorName/huruf_non-ASCII
 === RUN   TestNormalizeAuthorName/NBSP_tidak_ditangani
 === RUN   TestNormalizeAuthorName/NULL_tetap_NULL
---- PASS: TestNormalizeAuthorName (0.07s)
+--- PASS: TestNormalizeAuthorName (0.10s)
     --- PASS: TestNormalizeAuthorName/huruf_kecil (0.01s)
     --- PASS: TestNormalizeAuthorName/spasi_tepi_dan_berulang (0.00s)
     --- PASS: TestNormalizeAuthorName/tab_dan_newline (0.00s)
@@ -329,7 +330,7 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestIndexesAreUsableByQueryShapes/filter_author_+_terbaru
 === RUN   TestIndexesAreUsableByQueryShapes/keyword
 === RUN   TestIndexesAreUsableByQueryShapes/nama_author_ternormalisasi
---- PASS: TestIndexesAreUsableByQueryShapes (0.09s)
+--- PASS: TestIndexesAreUsableByQueryShapes (0.12s)
     --- PASS: TestIndexesAreUsableByQueryShapes/daftar_terbaru (0.00s)
     --- PASS: TestIndexesAreUsableByQueryShapes/filter_author_+_terbaru (0.00s)
     --- PASS: TestIndexesAreUsableByQueryShapes/keyword (0.00s)
@@ -343,13 +344,13 @@ ok  	article-be/internal/article	0.005s
     --- PASS: TestExtremeBodiesAreAccepted/satu_kata_100.000_karakter_tanpa_spasi (0.01s)
     --- PASS: TestExtremeBodiesAreAccepted/emoji_100.000_karakter_(4_byte_masing-masing) (0.01s)
 === RUN   TestCreateArticleReturnsAuthorAndTimestamps
---- PASS: TestCreateArticleReturnsAuthorAndTimestamps (0.09s)
+--- PASS: TestCreateArticleReturnsAuthorAndTimestamps (0.10s)
 === RUN   TestCreateArticleUnknownAuthor
---- PASS: TestCreateArticleUnknownAuthor (0.11s)
+--- PASS: TestCreateArticleUnknownAuthor (0.12s)
 === RUN   TestCreateArticleDuplicateIDIsNotReportedAsMissingAuthor
 --- PASS: TestCreateArticleDuplicateIDIsNotReportedAsMissingAuthor (0.10s)
 === RUN   TestListNewestFirstWithIDTiebreak
---- PASS: TestListNewestFirstWithIDTiebreak (0.12s)
+--- PASS: TestListNewestFirstWithIDTiebreak (0.11s)
 === RUN   TestListEmptyTable
 --- PASS: TestListEmptyTable (0.10s)
 === RUN   TestKeysetPaginationVisitsEveryArticleOnce
@@ -358,7 +359,7 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestKeysetPaginationVisitsEveryArticleOnce/limit_24
 === RUN   TestKeysetPaginationVisitsEveryArticleOnce/limit_25
 === RUN   TestKeysetPaginationVisitsEveryArticleOnce/limit_50
---- PASS: TestKeysetPaginationVisitsEveryArticleOnce (0.11s)
+--- PASS: TestKeysetPaginationVisitsEveryArticleOnce (0.13s)
     --- PASS: TestKeysetPaginationVisitsEveryArticleOnce/limit_4 (0.00s)
     --- PASS: TestKeysetPaginationVisitsEveryArticleOnce/limit_5 (0.00s)
     --- PASS: TestKeysetPaginationVisitsEveryArticleOnce/limit_24 (0.00s)
@@ -368,7 +369,7 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestOrderingAndKeysetDoNotDependOnPlanner/limit_4
 === RUN   TestOrderingAndKeysetDoNotDependOnPlanner/limit_5
 === RUN   TestOrderingAndKeysetDoNotDependOnPlanner/limit_50
---- PASS: TestOrderingAndKeysetDoNotDependOnPlanner (0.10s)
+--- PASS: TestOrderingAndKeysetDoNotDependOnPlanner (0.12s)
     --- PASS: TestOrderingAndKeysetDoNotDependOnPlanner/limit_4 (0.00s)
     --- PASS: TestOrderingAndKeysetDoNotDependOnPlanner/limit_5 (0.00s)
     --- PASS: TestOrderingAndKeysetDoNotDependOnPlanner/limit_50 (0.00s)
@@ -383,7 +384,7 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName/NBSP_tidak_dianggap_spasi_(batas_yang_dinyatakan)
 === RUN   TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName/NBSP_persis_cocok
 === RUN   TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName/setiap_artikel_membawa_author.id_dan_nama_apa_adanya
---- PASS: TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName (0.10s)
+--- PASS: TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName (0.12s)
     --- PASS: TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName/nama_persis (0.00s)
     --- PASS: TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName/huruf_besar/kecil,_spasi_tepi,_whitespace_berulang,_tab (0.00s)
     --- PASS: TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName/nama_lebih_panjang_tidak_ikut (0.00s)
@@ -409,7 +410,7 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestKeywordSearch/hanya_kata_di_atas_2046_byte:_hasil_kosong
 === RUN   TestKeywordSearch/tidak_ada_yang_cocok
 === RUN   TestKeywordSearch/lintas_bahasa_tidak_ada
---- PASS: TestKeywordSearch (0.12s)
+--- PASS: TestKeywordSearch (0.10s)
     --- PASS: TestKeywordSearch/Indonesia:_bentuk_sama (0.00s)
     --- PASS: TestKeywordSearch/Indonesia:_kata_turunan_lain,_stem_sama (0.00s)
     --- PASS: TestKeywordSearch/Indonesia:_kata_akar_tidak_menemukan_turunan_(keterbatasan) (0.00s)
@@ -429,19 +430,19 @@ ok  	article-be/internal/article	0.005s
 === RUN   TestKeywordCombinedWithAuthorAndPagination
 === RUN   TestKeywordCombinedWithAuthorAndPagination/author_+_keyword
 === RUN   TestKeywordCombinedWithAuthorAndPagination/keyword_+_keyset_melewati_artikel_yang_tidak_cocok
---- PASS: TestKeywordCombinedWithAuthorAndPagination (0.11s)
+--- PASS: TestKeywordCombinedWithAuthorAndPagination (0.10s)
     --- PASS: TestKeywordCombinedWithAuthorAndPagination/author_+_keyword (0.00s)
     --- PASS: TestKeywordCombinedWithAuthorAndPagination/keyword_+_keyset_melewati_artikel_yang_tidak_cocok (0.00s)
 === RUN   TestServiceEndToEndWithPostgres
---- PASS: TestServiceEndToEndWithPostgres (0.11s)
+--- PASS: TestServiceEndToEndWithPostgres (0.10s)
 === RUN   TestUpdateArticleKeepsCreatedAtAndMovesSearchResults
 --- PASS: TestUpdateArticleKeepsCreatedAtAndMovesSearchResults (0.11s)
 === RUN   TestUpdateArticleNotFound
 --- PASS: TestUpdateArticleNotFound (0.10s)
 === RUN   TestUpdateArticleWithFutureCreatedAtRespectsCheckConstraint
---- PASS: TestUpdateArticleWithFutureCreatedAtRespectsCheckConstraint (0.11s)
+--- PASS: TestUpdateArticleWithFutureCreatedAtRespectsCheckConstraint (0.10s)
 PASS
-ok  	article-be/internal/article/postgres	2.813s
+ok  	article-be/internal/article/postgres	2.958s
 ?   	article-be/internal/dbtest	[no test files]
 === RUN   TestCreateArticleSuccess
 --- PASS: TestCreateArticleSuccess (0.00s)
@@ -556,7 +557,7 @@ ok  	article-be/internal/article/postgres	2.813s
 === RUN   TestHealthz
 --- PASS: TestHealthz (0.00s)
 === RUN   TestHTTPCreateThenListThroughRealServer
---- PASS: TestHTTPCreateThenListThroughRealServer (0.07s)
+--- PASS: TestHTTPCreateThenListThroughRealServer (0.10s)
 === RUN   TestHTTPValidation
 === RUN   TestHTTPValidation/title_kosong
 === RUN   TestHTTPValidation/body_kosong
@@ -574,7 +575,7 @@ ok  	article-be/internal/article/postgres	2.813s
 === RUN   TestHTTPValidation/author_201_karakter
 === RUN   TestHTTPValidation/PATCH_artikel_tidak_ada
 === RUN   TestHTTPValidation/PATCH_tanpa_field
---- PASS: TestHTTPValidation (0.12s)
+--- PASS: TestHTTPValidation (0.10s)
     --- PASS: TestHTTPValidation/title_kosong (0.00s)
     --- PASS: TestHTTPValidation/body_kosong (0.00s)
     --- PASS: TestHTTPValidation/title_256_karakter (0.00s)
@@ -598,7 +599,7 @@ ok  	article-be/internal/article/postgres	2.813s
 === RUN   TestHTTPPaginationWalksEveryArticleOnce/limit_23
 === RUN   TestHTTPPaginationWalksEveryArticleOnce/limit_50
 === RUN   TestHTTPPaginationWalksEveryArticleOnce/limit_bawaan_20
---- PASS: TestHTTPPaginationWalksEveryArticleOnce (0.17s)
+--- PASS: TestHTTPPaginationWalksEveryArticleOnce (0.18s)
     --- PASS: TestHTTPPaginationWalksEveryArticleOnce/limit_1 (0.01s)
     --- PASS: TestHTTPPaginationWalksEveryArticleOnce/limit_5 (0.00s)
     --- PASS: TestHTTPPaginationWalksEveryArticleOnce/limit_10 (0.00s)
@@ -606,10 +607,10 @@ ok  	article-be/internal/article/postgres	2.813s
     --- PASS: TestHTTPPaginationWalksEveryArticleOnce/limit_50 (0.00s)
     --- PASS: TestHTTPPaginationWalksEveryArticleOnce/limit_bawaan_20 (0.00s)
 === RUN   TestHTTPFiltersAndSameNameAuthors
---- PASS: TestHTTPFiltersAndSameNameAuthors (0.10s)
+--- PASS: TestHTTPFiltersAndSameNameAuthors (0.09s)
 === RUN   TestHTTPEditUpdatesSearchWithoutChangingCreatedAt
---- PASS: TestHTTPEditUpdatesSearchWithoutChangingCreatedAt (0.11s)
+--- PASS: TestHTTPEditUpdatesSearchWithoutChangingCreatedAt (0.12s)
 === RUN   TestHTTPBodyLimitAndHealth
---- PASS: TestHTTPBodyLimitAndHealth (0.16s)
+--- PASS: TestHTTPBodyLimitAndHealth (0.21s)
 PASS
-ok  	article-be/internal/transport/httpapi	0.731s
+ok  	article-be/internal/transport/httpapi	0.802s
