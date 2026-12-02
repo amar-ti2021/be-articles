@@ -25,3 +25,16 @@ dan sebaran cocok yang mengumpul. AI mengakui klaim terlalu kuat dan mengusulkan
 
 **Bukti yang masih harus dilampirkan:** EXPLAIN (ANALYZE, BUFFERS) pada seed >= 1.000.000 artikel untuk kata sangat
 umum, menengah, langka, dan tidak ada yang cocok (langkah 6). Tanpa plan itu, kandidat ini belum lengkap.
+
+## Kandidat kegagalan AI nyata #2: test yang ditulis AI tidak mendeteksi kode yang rusak
+
+**Yang terjadi:** pada langkah 3, AI menulis integration test untuk urutan "terbaru dulu dengan tie-breaker id" dan
+pagination keyset pada data dengan `created_at` kembar. Semua test lolos pada percobaan pertama.
+
+**Bukti bahwa test-nya lemah:** AI menjalankan uji mutasi (menghapus tie-breaker `id` dari `ORDER BY`). Hasilnya: **tidak
+ada satu pun test yang gagal** (`docs/evidence/04-mutation-check.txt`, M1 percobaan 1). Penyebabnya, indeks
+`(created_at DESC, id DESC)` kebetulan mengurutkan data kembar dengan benar, jadi kode yang salah tetap lolos.
+
+**Yang dilakukan:** menambah `TestOrderingAndKeysetDoNotDependOnPlanner`, yang mematikan semua jalur indeks (seqscan +
+sort) sehingga urutan tidak bisa bergantung pada indeks. Setelah itu mutasi M1 digagalkan oleh test tersebut. Satu mutasi
+lain (M3) awalnya tidak terpasang karena pola `sed` yang salah; itu kesalahan skrip, bukan kelemahan test, dan diulang.

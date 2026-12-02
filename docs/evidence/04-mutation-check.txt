@@ -1,0 +1,24 @@
+# Bukti 04: uji mutasi pada adapter Postgres (store.go)
+# Diambil: 2026-12-02T16:38:55Z. Tiap mutasi dipasang sementara pada internal/article/postgres/store.go,
+# test integrasi dijalankan (REQUIRE_INTEGRATION=1), lalu berkas asli dipulihkan (diverifikasi dengan cmp).
+# Tujuan: memastikan test benar-benar mendeteksi kerusakan, bukan sekadar lolos.
+
+[M1] hapus tie-breaker id dari ORDER BY (ORDER BY a.created_at DESC saja)
+  Percobaan 1 (test awal)      : TIDAK ADA test yang gagal  <-- kelemahan test
+      Sebab: indeks (created_at DESC, id DESC) kebetulan mengurutkan data kembar dengan benar, sehingga kekurangan
+      kode tersembunyi oleh pilihan planner.
+  Percobaan 2 (setelah menambah TestOrderingAndKeysetDoNotDependOnPlanner, seqscan + sort dipaksa):
+      gagal di: TestOrderingAndKeysetDoNotDependOnPlanner
+
+[M2] keyset memakai <= alih-alih < (artikel batas muncul dua kali)
+  gagal di: TestKeysetPaginationVisitsEveryArticleOnce, TestKeysetIsStableWhenNewArticlesArrive,
+            TestKeywordCombinedWithAuthorAndPagination, TestServiceEndToEndWithPostgres
+
+[M3] kata tanpa lexeme tidak dibuang dari tsquery (hapus WHERE numnode(q) > 0)
+  Percobaan 1: mutasi tidak terpasang (pola sed saya salah: baris diakhiri backtick) -- diulang
+  Percobaan 2: gagal di: TestKeywordSearch
+
+[M4] nama author dibandingkan tanpa normalisasi (name = $n)
+  gagal di: TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName, TestKeywordCombinedWithAuthorAndPagination
+
+Berkas asli tanpa mutasi: semua test lolos.

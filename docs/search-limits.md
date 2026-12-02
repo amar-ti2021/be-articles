@@ -53,7 +53,7 @@ tersimpan utuh, tetapi menyumbang **nol** lexeme. Artikelnya hanya bisa ditemuka
    praktis yang terbukti: dengan batas body 100.000 karakter, saya tidak berhasil memicu batas ukuran `tsvector` pada
    percobaan apa pun. Itu hasil ukur, **bukan bukti batas atas teoretis**.
 6. **Sisi query:** kata di query yang tidak menghasilkan lexeme (emoji, tanda baca, kata di atas 2046 byte) hilang dari
-   `tsquery`, bukan menjadi "tidak cocok". Aturan untuk adapter (diimplementasikan di langkah 3):
+   `tsquery`, bukan menjadi "tidak cocok". Aturan untuk adapter (diimplementasikan di `Store.ListArticles`, diuji di `TestKeywordSearch`):
    - kata yang tidak menghasilkan lexeme **diabaikan**, jadi `halo 😀` sama dengan `halo`;
    - jika **semua** kata diabaikan, hasilnya **kosong** (bukan semua artikel). Alasan: konsisten dengan Postgres
      (`tsquery` kosong tidak cocok apa pun) dan query yang tidak bisa cocok tidak boleh mengembalikan seluruh tabel;

@@ -74,7 +74,7 @@ Terkunci sebagai test karakterisasi di `internal/article/postgres/fts_characteri
 |---|---|---|---|
 | `title` 1-255 | karakter (code point Unicode) | teks setelah `strings.TrimSpace` | aplikasi (jumlah rune) + CHECK `char_length` di DB sebagai pagar belakang |
 | `body` 1-100.000 | karakter (code point Unicode) | sama | sama |
-| `query`, `author` maks 200 | karakter (code point) | nilai setelah tepinya dipangkas, sebelum normalisasi | aplikasi |
+| `query`, `author` maks 200 | karakter (code point) | nilai **mentah** (tanpa pemangkasan, sebelum normalisasi) | aplikasi |
 | Body request HTTP maks 2 MiB | **byte** | byte mentah request (JSON beserta escape-nya), dicek sebelum parse | `http.MaxBytesReader`; lebih -> 413 |
 | Respons yang boleh di-cache maks 1 MiB | **byte** | panjang JSON respons yang sudah diserialisasi | cache |
 | Memori cache maks 64 MiB | **byte** | byte terhitung, lihat di bawah | cache |
@@ -146,6 +146,29 @@ Hasil yang perlu diketahui:
 - **Normalisasi nama:** NBSP sengaja tidak ditangani (`Budi  Santoso` tetap dua NBSP); huruf non-ASCII
   mengikuti locale instance (`en_US.utf8`: `ÉMILE` menjadi `émile`).
 
+## Keputusan langkah 3 (domain, port, adapter)
+
+| Hal | Keputusan | Alasan / bukti |
+|---|---|---|
+| Port | Satu interface `ArticleStore` (`CreateArticle`, `ListArticles`); tidak ada port "Search" terpisah | Keyword hanyalah filter pada daftar yang urutannya tetap `created_at DESC`. Didefinisikan di sisi service (`internal/article/store.go`). |
+| Validasi | Di `Service`, bukan di handler: title/body dipangkas (`strings.TrimSpace`, Unicode) lalu dihitung dalam karakter; UTF-8 tidak valid dan NUL ditolak; `limit` 1..50 (`nil` = 20); cursor rusak = `ErrInvalidCursor` | Satu tempat untuk aturan; handler hanya menerjemahkan error. Kode error stabil: `required`, `too_long`, `invalid_characters`, `out_of_range`. |
+| `query`/`author` | Nilai mentah diteruskan ke adapter; nilai yang hanya berisi spasi, tab, CR, LF dianggap tidak diberikan | Normalisasi nama hanya di SQL (satu definisi "spasi"), bukan di Go. NBSP bukan whitespace menurut definisi proyek, jadi `query` berisi NBSP saja dianggap non-kosong tetapi tanpa kata, hasilnya kosong. |
+| ID | UUIDv7 dari `github.com/google/uuid` v1.6.0, dibuat di `Service` | Sesuai keputusan 3. |
+| Cursor | Token buram: base64url dari `v1.<mikrodetik>.<uuid>`; tidak ditandatangani | Hanya memuat posisi. Mikrodetik karena itu presisi `timestamptz`; nanodetik Go akan merusak perbandingan keyset. Hanya UUID kanonik huruf kecil diterima. Panjang maksimum 200 karakter. |
+| Keyset | `(created_at, id) < (cursor)` dengan `ORDER BY created_at DESC, id DESC`; mengambil `limit+1` baris untuk tahu ada halaman berikutnya | Tanpa `COUNT`, tanpa halaman kosong di ujung. Tie-breaker `id` wajib; diverifikasi tidak bergantung pada indeks (lihat uji mutasi). |
+| Keyword | Dua tahap dalam adapter: (1) satu query kecil membangun teks `tsquery` per kata (Indonesia ATAU Inggris, antar kata AND, kata tanpa lexeme dibuang), (2) query utama memakai teks itu sebagai parameter | Parameter (bukan subquery) membuat planner melihat nilai `tsquery` sebagai konstanta dan bisa memperkirakan seberapa umum keyword-nya. Biaya: satu round trip tambahan per pencarian. Semua kata dibuang = `Page` kosong tanpa menyentuh tabel artikel. |
+| Pool | `postgres.NewPool` memasang `plan_cache_mode=force_custom_plan` | Rencana generik tidak melihat nilai parameter; pilihan indeks `created_at` vs GIN sangat bergantung pada nilainya. |
+| Filter author | `author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($n))` | Semi-join sederhana. **Belum dioptimalkan** untuk nama yang dipakai akun besar bersama author lain; plan-nya dibahas di langkah 6. |
+| Kesalahan penyimpanan | FK `articles_author_id_fkey` dipetakan ke `ErrAuthorNotFound`; error lain dibungkus dan diteruskan | ID ganda tidak boleh dilaporkan sebagai "author tidak ada" (diuji). |
+
+Keterbatasan keyset yang perlu diketahui: `created_at` diisi `now()` (awal transaksi). Artikel yang baru di-commit
+dengan `created_at` lebih lama daripada batas cursor yang sudah dipegang klien tidak akan muncul pada penelusuran yang
+sedang berjalan. Dengan `INSERT` satu statement yang berdurasi milidetik, jendela ini sangat sempit, tetapi tidak nol.
+
+Kualitas test: uji mutasi menemukan bahwa test urutan awal tidak mendeteksi hilangnya tie-breaker `id` (indeks
+kebetulan menyembunyikannya). Test ditambah (`TestOrderingAndKeysetDoNotDependOnPlanner`, seqscan + sort dipaksa) lalu
+keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs/ai-usage-notes.md`.
+
 ## Indeks bukti
 
 | Berkas | Isi |
@@ -157,3 +180,5 @@ Hasil yang perlu diketahui:
 | `docs/evidence/02-schema-dump.sql` | Skema nyata di database utama setelah `make migrate` (`pg_dump -s`) |
 | `docs/evidence/03-fts-limits-exploration.txt` + `.sql` | Eksplorasi batas pengindeksan (token panjang, multibyte, emoji, posisi, ukuran `tsvector`) dan percobaan melampaui batas body |
 | `docs/evidence/03-fts-limits-test.log` | Test karakterisasi tersimpan/terindeks/dapat ditemukan (23 test dan subtest lolos) |
+| `docs/evidence/04-test-integration.log` | Output `make test-integration` penuh setelah langkah 3 (domain, port, adapter) |
+| `docs/evidence/04-mutation-check.txt` | Uji mutasi pada adapter: empat kerusakan sengaja, semua digagalkan test (setelah test urutan diperkuat) |
