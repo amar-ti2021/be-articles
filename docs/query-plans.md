@@ -164,13 +164,13 @@ Plan Q2 sekarang: `Nested Loop` -> `Limit` -> `Sort` (42 baris) -> `Index Scan a
 
 ### Batas yang masih ada setelah perbaikan
 
-- Kata yang sangat umum tetapi **tidak ada di 5.000 artikel terbaru** (sehingga jendela kurang dari `limit`, sedangkan kandidat di luar jendela masih ada) jatuh ke GIN, yang
-  biayanya sebanding dengan jumlah cocok: kata dengan 10% artikel memakan sekitar 2,3 detik di jalur itu (`07-prototype-strategies.txt`, `gin`, `xorvanik`). Contoh yang mungkin:
-  kata umum yang berhenti dipakai dalam beberapa hari terakhir. Tidak ada kata seperti itu di data uji (`qrelundo` justru hanya di waktu terbaru), jadi ini batas teoretis
-  yang belum diukur pada kasus nyata.
+- Kata yang sangat umum tetapi **tidak ada di 5.000 artikel terbaru** (jendela kurang dari `limit`, kandidat di luar jendela masih ada) jatuh ke GIN. Pada awalnya ini hanya batas teoretis
+  dengan perkiraan sekitar 2,3 detik; setelah diukur (`docs/followup-experiments.md`, bagian 1) ternyata **2,8-6,7 detik untuk kata dengan 10-20% dokumen, lebih lambat dari query lama (1,2-1,6 detik)**.
 - Jendela 5.000 dan ambang `limit` adalah konstanta hasil pengukuran pada data sintetis ini, bukan nilai universal. Dapat diatur lewat `WithKeywordWindow`.
-- Biaya per author senama: tiap `author_id` membaca hingga `limit` baris, jadi nama yang dipakai ratusan author membayar sebanding. Pada data uji paling banyak 15 author senama.
-- Query multi-kata (AND) tidak diukur.
+- Biaya per author senama: tiap `author_id` membaca hingga `limit` baris (tanpa keyword) atau hingga jendela (dengan keyword). Kalimat awal dokumen ini bahwa paling banyak 15 author senama **salah**:
+  "Budi Santoso" dipakai 246 author (9.766 artikel) karena nama acak dari ekor panjang ikut bertabrakan. Dengan nama itu, alur baru 3-5x lebih lambat dari query lama
+  (`docs/followup-experiments.md`, bagian 4).
+- Query multi-kata diukur di `docs/followup-experiments.md` (bagian 2).
 
 ## Batasan bukti
 

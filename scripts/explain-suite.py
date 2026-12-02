@@ -10,7 +10,10 @@ seperti pool aplikasi. Hanya menyentuh database article_bench di container artic
   scripts/explain-suite.py after-required  > teks mentah query wajib, SQL SESUDAH perubahan (ditangkap dari aplikasi)
   scripts/explain-suite.py after-matrix    > matriks keyword SESUDAH, mengikuti alur aplikasi: jendela -> probe -> GIN
   scripts/explain-suite.py crosscheck      > membandingkan daftar id halaman pertama dan kedua: query lama vs alur baru
+  scripts/explain-suite.py compare "kata1" "kata dua" ...   > per keyword (boleh multi-kata) x author none/big/p5000: query lama vs alur baru
   scripts/explain-suite.py specs           > spesifikasi mesin dan pengaturan Postgres
+
+Lingkungan: BENCH_DB (bawaan article_bench; harus berawalan article_bench).
 
 Mode "after-*" memakai SQL dari docs/evidence/08-captured-sql.txt (ditangkap dari log Postgres saat aplikasi berjalan);
 hanya nilai parameternya yang diganti. Alur keputusan (jendela penuh? jendela habis?) mengikuti internal/article/postgres/list.go.
@@ -21,7 +24,9 @@ import re
 import subprocess
 import sys
 
-DB = "article_bench"
+DB = os.environ.get("BENCH_DB", "article_bench")
+if not DB.startswith("article_bench"):
+    sys.exit("BENCH_DB harus diawali article_bench")
 CONTAINER = "article-be-db"
 COLS = "a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at"
 
@@ -62,10 +67,12 @@ def build(keyword=None, author=None, cursor=None):
     return f"PREPARE s({', '.join(types)}) AS\n{sql};", f"EXECUTE s({', '.join(vals)})"
 
 
-def tsquery_text(word):
-    # Sama dengan hasil buildTSQuery untuk satu kata tanpa spasi; kata ber-lexeme ganda dicek di bawah.
-    out = psql(f"SELECT '(' || (plainto_tsquery('indonesian', {q(word)}) || plainto_tsquery('english', {q(word)}))::text || ')'")
-    return out.strip()[1:-1] if out.strip().startswith("(") else out.strip()
+def tsquery_text(keyword):
+    """Sama dengan Store.buildTSQuery: tiap kata (dipisah spasi) = Indonesia ATAU Inggris, antar kata AND, kata tanpa lexeme dibuang.
+    Mengembalikan "" bila semua kata dibuang (aplikasi menjawab halaman kosong tanpa menyentuh tabel)."""
+    terms = "ARRAY[" + ", ".join(q(t) for t in keyword.split()) + "]::text[]"
+    return psql("SELECT coalesce(string_agg('(' || q::text || ')', ' & '), '') FROM (SELECT plainto_tsquery('indonesian', t) || "
+                f"plainto_tsquery('english', t) AS q FROM unnest({terms}) AS t) s WHERE numnode(q) > 0").strip()
 
 
 def psql(sql, timeout=600):
@@ -386,5 +393,59 @@ def crosscheck():
     sys.exit(1 if bad else 0)
 
 
+def explain_plain(prep, exe):
+    script = PRE + "SET statement_timeout = '120s';\n" + prep + "\n"
+    for run in (1, 2, 3):
+        script += f"SELECT '@@RUN {run}';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) {exe};\n"
+    return [summarize(json.loads(part.partition("\n")[2])) for part in psql(script).split("@@RUN ")[1:]]
+
+
+def check_ids(keyword, author):
+    """Halaman 1 dan 2: id query lama vs alur baru. Mengembalikan daftar (halaman, identik, baris)."""
+    res, cursor = [], None
+    for page in (1, 2):
+        old = run_ids(*build(keyword=keyword, author=author, cursor=cursor))
+        new = new_ids(keyword=keyword, author=author, cursor=cursor)
+        res.append((page, old == new, len(old)))
+        if len(old) < int(LIMIT):
+            break
+        last = psql("SELECT created_at, id FROM articles WHERE id = '" + old[int(LIMIT) - 2] + "'").strip().split("|")
+        cursor = (last[0], last[1])
+    return res
+
+
+def compare(keywords, authors):
+    """Untuk tiap keyword (boleh multi-kata) x author: DF, plan query lama (3 run), plan alur baru (3 run), kesamaan id.
+    Setiap kegagalan atau timeout dicatat apa adanya di keluaran."""
+    for kw in keywords:
+        tsq = tsquery_text(kw)
+        if not tsq:
+            print(json.dumps({"keyword": kw, "empty_after_term_filter": True}), flush=True)
+            continue
+        df = int(psql("SET client_min_messages=error; SELECT count(*) FROM articles WHERE search_tsv @@ " + q(tsq) + "::text::tsquery").strip().splitlines()[-1])
+        for aname, a in authors:
+            rec = {"keyword": kw, "tsquery": tsq, "df": df, "author": aname}
+            for label, fn in (("base", lambda: explain_plain(*build(keyword=kw, author=a))),
+                              ("after", lambda: flow(keyword=kw, author=a))):
+                try:
+                    if label == "base":
+                        rec["base"] = fn()
+                    else:
+                        path, steps = fn()
+                        rec["path"] = path
+                        rec["steps"] = [{"name": n, "runs": r} for n, _, r in steps]
+                        rec["after"] = [{"exec_ms": sum(st[2][i]["exec_ms"] for st in steps), "hit": sum(st[2][i]["hit"] for st in steps),
+                                         "read": sum(st[2][i]["read"] for st in steps),
+                                         "rows": steps[0][2][i]["rows"] if path == "jendela-habis" else steps[-1][2][i]["rows"]} for i in range(3)]
+                except Exception as e:  # noqa: BLE001
+                    rec[label + "_error"] = str(e)[:300]
+            try:
+                rec["ids"] = check_ids(kw, a)
+            except Exception as e:  # noqa: BLE001
+                rec["ids_error"] = str(e)[:300]
+            print(json.dumps(rec), flush=True)
+
+
 if __name__ == "__main__":
-    {"required": required, "matrix": matrix, "specs": specs, "after-required": after_required, "after-matrix": after_matrix, "crosscheck": crosscheck}[sys.argv[1]]()
+    {"required": required, "matrix": matrix, "specs": specs, "after-required": after_required, "after-matrix": after_matrix, "crosscheck": crosscheck,
+     "compare": lambda: compare(sys.argv[2:], [("none", None), ("big", BIG), ("p5000", P5000)])}[sys.argv[1]]()
