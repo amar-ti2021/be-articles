@@ -1,0 +1,5 @@
+docs/assessment-document
+.cache/
+.env
+*.test
+*.out

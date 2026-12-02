@@ -1,0 +1,25 @@
+name: article-be
+
+services:
+  db:
+    # postgres:17.11 (Debian), dipin lewat digest. Dipilih Debian, bukan alpine, supaya locale/collation
+    # mendekati lingkungan produksi umum (alpine memakai musl).
+    image: postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+    container_name: article-be-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-article}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-article}
+      POSTGRES_DB: ${POSTGRES_DB:-article}
+    ports:
+      # Hanya loopback, port di atas 9000 agar tidak bentrok dengan proyek lain di mesin ini.
+      - "127.0.0.1:${DB_HOST_PORT:-9432}:5432"
+    volumes:
+      - article-be-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  article-be-pgdata:

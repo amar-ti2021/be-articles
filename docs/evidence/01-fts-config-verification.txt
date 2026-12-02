@@ -1,0 +1,41 @@
+# Bukti 01: verifikasi konfigurasi full-text search pada instance proyek
+# Diambil: 2026-12-02T16:02:37Z dari service 'db' docker-compose.yml (project article-be)
+# Image: postgres@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f (postgres:17.11, Debian), dipin di docker-compose.yml
+
+                                                       version                                                        
+----------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+ server_encoding 
+-----------------
+ UTF8
+(1 row)
+
+ datname | datcollate |  datctype  
+---------+------------+------------
+ article | en_US.utf8 | en_US.utf8
+(1 row)
+
+  cfgname   
+------------
+ english
+ indonesian
+ simple
+(3 rows)
+
+                                    ts_debug                                     
+---------------------------------------------------------------------------------
+ (asciiword,"Word, all ASCII",menulis,{indonesian_stem},indonesian_stem,{ulis})
+ (blank,"Space symbols"," ",{},,)
+ (asciiword,"Word, all ASCII",laporan,{indonesian_stem},indonesian_stem,{lapor})
+(3 rows)
+
+                    indonesian_vec                    |            english_vec            
+------------------------------------------------------+-----------------------------------
+ 'erbit':1 'makan':2 'pajak':3 'running':6 'ulis':4,5 | 'compani':2 'run':4 'univers':5,6
+(1 row)
+
+
+# Stopword file yang tersedia di server (tidak ada indonesian.stop = keputusan 4a: tanpa stopword Indonesia kustom)
+danish.stop dutch.stop english.stop finnish.stop french.stop german.stop hungarian.stop italian.stop nepali.stop norwegian.stop portuguese.stop russian.stop spanish.stop swedish.stop turkish.stop 

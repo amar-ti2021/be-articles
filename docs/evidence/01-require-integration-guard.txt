@@ -1,0 +1,23 @@
+# Bukti 01b: REQUIRE_INTEGRATION=1 tanpa ARTICLE_TEST_DSN harus GAGAL (bukan skip)
+# Diambil: 2026-12-02T16:04:30Z
+$ REQUIRE_INTEGRATION=1 scripts/go.sh test -count=1 ./internal/article/postgres/
+--- FAIL: TestTextSearchConfigsExist (0.00s)
+    fts_characterization_test.go:37: ARTICLE_TEST_DSN kosong padahal REQUIRE_INTEGRATION=1: integration test wajib berjalan
+--- FAIL: TestStopwordBehaviourMatchesDecision (0.00s)
+    fts_characterization_test.go:54: ARTICLE_TEST_DSN kosong padahal REQUIRE_INTEGRATION=1: integration test wajib berjalan
+--- FAIL: TestMatchingExamplesPerTerm (0.00s)
+    fts_characterization_test.go:74: ARTICLE_TEST_DSN kosong padahal REQUIRE_INTEGRATION=1: integration test wajib berjalan
+--- FAIL: TestIndonesianRootVsDerived (0.00s)
+    fts_characterization_test.go:132: ARTICLE_TEST_DSN kosong padahal REQUIRE_INTEGRATION=1: integration test wajib berjalan
+--- FAIL: TestPerTermBeatsWholeQuery (0.00s)
+    fts_characterization_test.go:169: ARTICLE_TEST_DSN kosong padahal REQUIRE_INTEGRATION=1: integration test wajib berjalan
+FAIL
+FAIL	article-be/internal/article/postgres	0.005s
+FAIL
+
+$ scripts/go.sh test -count=1 -v ./internal/article/postgres/   (tanpa DSN, tanpa REQUIRE: boleh skip)
+=== RUN   TestTextSearchConfigsExist
+    fts_characterization_test.go:37: ARTICLE_TEST_DSN tidak diset; integration test dilewati
+--- SKIP: TestTextSearchConfigsExist (0.00s)
+PASS
+ok  	article-be/internal/article/postgres	0.003s
