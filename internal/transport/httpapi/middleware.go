@@ -73,7 +73,7 @@ func (h *handler) middleware(next http.Handler, timeout time.Duration) http.Hand
 				slog.String("path", r.URL.Path),
 				slog.Int("status", rec.status),
 				slog.Int("bytes", rec.bytes),
-				slog.Duration("duration", time.Since(start)),
+				slog.Float64("duration_ms", float64(time.Since(start).Microseconds())/1000),
 			)
 		}()
 		next.ServeHTTP(rec, r)

@@ -21,5 +21,38 @@ services:
       timeout: 3s
       retries: 20
 
+  migrate:
+    # Satu kali jalan: menerapkan migrasi lalu keluar. app menunggu sampai migrasi selesai.
+    build: .
+    image: article-be:local
+    container_name: article-be-migrate
+    entrypoint: ["/migrate"]
+    environment:
+      ARTICLE_DSN: postgres://${POSTGRES_USER:-article}:${POSTGRES_PASSWORD:-article}@db:5432/${POSTGRES_DB:-article}?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build: .
+    image: article-be:local
+    container_name: article-be-app
+    environment:
+      ARTICLE_DSN: postgres://${POSTGRES_USER:-article}:${POSTGRES_PASSWORD:-article}@db:5432/${POSTGRES_DB:-article}?sslmode=disable
+      ARTICLE_ADDR: ":8080"
+    ports:
+      # Hanya loopback, port di atas 9000.
+      - "127.0.0.1:${APP_HOST_PORT:-9080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
 volumes:
   article-be-pgdata:

@@ -6,13 +6,21 @@ GO       := scripts/go.sh
 DB_PORT  ?= 9432
 DB_DSN   ?= postgres://article:article@127.0.0.1:$(DB_PORT)/article?sslmode=disable
 
-.PHONY: up down migrate fmt vet test test-integration
+.PHONY: up down run smoke migrate fmt vet test test-integration
 
 up:
 	docker compose up -d --wait db
 
 down:
 	docker compose down
+
+# Membangun image dan menjalankan db + migrasi + app (http://127.0.0.1:9080).
+run:
+	docker compose up -d --build --wait app
+
+# Verifikasi layanan yang berjalan lewat HTTP (butuh `make run`); transkrip ke docs/evidence.
+smoke:
+	scripts/http-smoke.sh
 
 # Menerapkan migrasi ke database utama (article) di Compose.
 migrate:
