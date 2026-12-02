@@ -8,6 +8,8 @@ import (
 var (
 	// ErrAuthorNotFound: author_id pada artikel baru tidak ada.
 	ErrAuthorNotFound = errors.New("author not found")
+	// ErrArticleNotFound: artikel yang akan diedit tidak ada.
+	ErrArticleNotFound = errors.New("article not found")
 	// ErrInvalidCursor: token cursor rusak atau bukan buatan layanan ini.
 	ErrInvalidCursor = errors.New("invalid cursor")
 )

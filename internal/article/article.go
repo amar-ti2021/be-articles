@@ -42,6 +42,14 @@ type NewArticle struct {
 	Body     string
 }
 
+// ArticleUpdate adalah perubahan sebagian pada title dan/atau body yang sudah divalidasi.
+// Field nil berarti tidak diubah. created_at dan author tidak pernah berubah.
+type ArticleUpdate struct {
+	ID    uuid.UUID
+	Title *string
+	Body  *string
+}
+
 // ListCriteria adalah kriteria daftar artikel yang sudah divalidasi. Urutan selalu created_at DESC, id DESC.
 type ListCriteria struct {
 	// Keyword adalah teks mentah dari pengguna ("" = tanpa filter). Tidak berisi sintaks pencarian;

@@ -504,3 +504,95 @@ func TestServiceEndToEndWithPostgres(t *testing.T) {
 		t.Errorf("author tak dikenal: err = %v, want ErrAuthorNotFound", err)
 	}
 }
+
+func TestUpdateArticleKeepsCreatedAtAndMovesSearchResults(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	author := e.author(t, "Budi")
+	base := time.Date(2026, 12, 1, 10, 0, 0, 123456000, time.UTC)
+
+	target := e.articleAt(t, seqID(1), author, "Judul lama", "membahas pajak penghasilan", base)
+	e.articleAt(t, seqID(2), author, "lebih baru", "bukan target", base.Add(time.Hour))
+
+	titlesOf := func(keyword string) []string {
+		return titles(list(t, e, article.ListCriteria{Keyword: keyword}).Items)
+	}
+	if got := titlesOf("pajak"); fmt.Sprint(got) != "[Judul lama]" {
+		t.Fatalf("sebelum edit, pajak => %v", got)
+	}
+	if got := titlesOf("beras"); len(got) != 0 {
+		t.Fatalf("sebelum edit, beras => %v", got)
+	}
+
+	newBody := "sekarang membahas harga beras"
+	got, err := e.store.UpdateArticle(ctx, article.ArticleUpdate{ID: target, Body: &newBody})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !got.CreatedAt.Equal(base) {
+		t.Errorf("created_at berubah: %v, want %v", got.CreatedAt, base)
+	}
+	if !got.UpdatedAt.After(base) {
+		t.Errorf("updated_at %v harus lebih baru dari created_at %v", got.UpdatedAt, base)
+	}
+	if got.Title != "Judul lama" || got.Body != newBody {
+		t.Errorf("title/body = %q / %q (title tidak boleh berubah saat hanya body diedit)", got.Title, got.Body)
+	}
+	if got.Author.ID != author || got.Author.Name != "Budi" {
+		t.Errorf("author = %+v", got.Author)
+	}
+
+	// Pencarian mengikuti isi baru.
+	if got := titlesOf("pajak"); len(got) != 0 {
+		t.Errorf("setelah edit, pajak => %v, want kosong", got)
+	}
+	if got := titlesOf("beras"); fmt.Sprint(got) != "[Judul lama]" {
+		t.Errorf("setelah edit, beras => %v", got)
+	}
+
+	// Urutan tidak berubah: artikel yang diedit tetap di bawah yang lebih baru.
+	all := list(t, e, article.ListCriteria{})
+	if fmt.Sprint(ids(all.Items)) != fmt.Sprint([]uuid.UUID{seqID(2), seqID(1)}) {
+		t.Errorf("urutan setelah edit = %v", ids(all.Items))
+	}
+
+	// Edit title saja: body tetap, dan title baru bisa dicari.
+	newTitle := "Panen raya"
+	got, err = e.store.UpdateArticle(ctx, article.ArticleUpdate{ID: target, Title: &newTitle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != newTitle || got.Body != newBody || !got.CreatedAt.Equal(base) {
+		t.Errorf("setelah edit title: %+v", got)
+	}
+	if got := titlesOf("panen"); fmt.Sprint(got) != "[Panen raya]" {
+		t.Errorf("title baru tidak bisa dicari: %v", got)
+	}
+}
+
+func TestUpdateArticleNotFound(t *testing.T) {
+	e := newEnv(t)
+	title := "x"
+	_, err := e.store.UpdateArticle(context.Background(), article.ArticleUpdate{ID: uuid.New(), Title: &title})
+	if !errors.Is(err, article.ErrArticleNotFound) {
+		t.Errorf("err = %v, want ErrArticleNotFound", err)
+	}
+}
+
+// created_at di masa depan (mis. data impor): updated_at tidak boleh melanggar CHECK updated_at >= created_at.
+func TestUpdateArticleWithFutureCreatedAtRespectsCheckConstraint(t *testing.T) {
+	e := newEnv(t)
+	author := e.author(t, "Budi")
+	future := time.Now().Add(48 * time.Hour).UTC().Truncate(time.Microsecond)
+	id := e.articleAt(t, seqID(1), author, "t", "b", future)
+
+	title := "baru"
+	got, err := e.store.UpdateArticle(context.Background(), article.ArticleUpdate{ID: id, Title: &title})
+	if err != nil {
+		t.Fatalf("edit gagal: %v", err)
+	}
+	if got.UpdatedAt.Before(got.CreatedAt) || !got.CreatedAt.Equal(future) {
+		t.Errorf("created_at=%v updated_at=%v", got.CreatedAt, got.UpdatedAt)
+	}
+}

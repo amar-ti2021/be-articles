@@ -16,6 +16,9 @@ type fakeStore struct {
 	created   []article.NewArticle
 	createErr error
 
+	updated   []article.ArticleUpdate
+	updateErr error
+
 	listed  []article.ListCriteria
 	page    article.Page
 	listErr error
@@ -27,6 +30,21 @@ func (f *fakeStore) CreateArticle(_ context.Context, n article.NewArticle) (arti
 		return article.Article{}, f.createErr
 	}
 	return article.Article{ID: n.ID, Author: article.Author{ID: n.AuthorID}, Title: n.Title, Body: n.Body}, nil
+}
+
+func (f *fakeStore) UpdateArticle(_ context.Context, u article.ArticleUpdate) (article.Article, error) {
+	f.updated = append(f.updated, u)
+	if f.updateErr != nil {
+		return article.Article{}, f.updateErr
+	}
+	a := article.Article{ID: u.ID}
+	if u.Title != nil {
+		a.Title = *u.Title
+	}
+	if u.Body != nil {
+		a.Body = *u.Body
+	}
+	return a, nil
 }
 
 func (f *fakeStore) ListArticles(_ context.Context, c article.ListCriteria) (article.Page, error) {
@@ -216,4 +234,65 @@ func shorten(s string) string {
 		return string(r[:20]) + "…"
 	}
 	return s
+}
+
+func strPtr(s string) *string { return &s }
+
+func TestUpdateArticleValidation(t *testing.T) {
+	id := uuid.New()
+	tests := []struct {
+		name      string
+		in        article.UpdateInput
+		wantField string // kosong = harus berhasil
+		wantCode  string
+		wantTitle *string
+		wantBody  *string
+	}{
+		{name: "hanya title, dipangkas", in: article.UpdateInput{ID: id, Title: strPtr("  Baru \n")}, wantTitle: strPtr("Baru")},
+		{name: "hanya body", in: article.UpdateInput{ID: id, Body: strPtr("isi baru")}, wantBody: strPtr("isi baru")},
+		{name: "title dan body", in: article.UpdateInput{ID: id, Title: strPtr("t"), Body: strPtr("b")}, wantTitle: strPtr("t"), wantBody: strPtr("b")},
+		{name: "id kosong", in: article.UpdateInput{Title: strPtr("t")}, wantField: "id", wantCode: article.CodeRequired},
+		{name: "tidak ada field yang diubah", in: article.UpdateInput{ID: id}, wantField: "", wantCode: article.CodeRequired},
+		{name: "title string kosong bukan 'tidak diubah'", in: article.UpdateInput{ID: id, Title: strPtr("")}, wantField: "title", wantCode: article.CodeRequired},
+		{name: "title hanya spasi", in: article.UpdateInput{ID: id, Title: strPtr(" \t ")}, wantField: "title", wantCode: article.CodeRequired},
+		{name: "title 256 karakter", in: article.UpdateInput{ID: id, Title: strPtr(strings.Repeat("a", 256))}, wantField: "title", wantCode: article.CodeTooLong},
+		{name: "body 100.001 karakter", in: article.UpdateInput{ID: id, Body: strPtr(strings.Repeat("a", 100001))}, wantField: "body", wantCode: article.CodeTooLong},
+		{name: "NUL di body", in: article.UpdateInput{ID: id, Body: strPtr("a\x00")}, wantField: "body", wantCode: article.CodeInvalidCharacters},
+		{name: "body valid tetapi title tidak: tidak ada perubahan parsial", in: article.UpdateInput{ID: id, Title: strPtr(""), Body: strPtr("ok")}, wantField: "title", wantCode: article.CodeRequired},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			_, err := article.NewService(store).UpdateArticle(context.Background(), tc.in)
+
+			if tc.wantCode != "" {
+				ve := validationOf(t, err)
+				if ve.Field != tc.wantField || ve.Code != tc.wantCode {
+					t.Errorf("ValidationError = {%q %s}, want {%q %s}", ve.Field, ve.Code, tc.wantField, tc.wantCode)
+				}
+				if len(store.updated) != 0 {
+					t.Error("store tidak boleh dipanggil untuk masukan tidak valid")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := store.updated[0]
+			if (got.Title == nil) != (tc.wantTitle == nil) || (got.Title != nil && *got.Title != *tc.wantTitle) {
+				t.Errorf("Title ke store = %v, want %v", got.Title, tc.wantTitle)
+			}
+			if (got.Body == nil) != (tc.wantBody == nil) || (got.Body != nil && *got.Body != *tc.wantBody) {
+				t.Errorf("Body ke store = %v, want %v", got.Body, tc.wantBody)
+			}
+		})
+	}
+}
+
+func TestUpdateArticlePassesNotFoundThrough(t *testing.T) {
+	store := &fakeStore{updateErr: article.ErrArticleNotFound}
+	_, err := article.NewService(store).UpdateArticle(context.Background(), article.UpdateInput{ID: uuid.New(), Title: strPtr("t")})
+	if !errors.Is(err, article.ErrArticleNotFound) {
+		t.Errorf("err = %v, want ErrArticleNotFound", err)
+	}
 }

@@ -22,3 +22,12 @@
   gagal di: TestAuthorFilterMatchesAllAuthorsWithSameNormalizedName, TestKeywordCombinedWithAuthorAndPagination
 
 Berkas asli tanpa mutasi: semua test lolos.
+
+# --- Tambahan: operasi edit (UpdateArticle), diambil 2026-12-02T16:58:18Z
+[M5] edit ikut mengubah created_at (created_at = now())
+  gagal di: TestUpdateArticleKeepsCreatedAtAndMovesSearchResults, TestUpdateArticleWithFutureCreatedAtRespectsCheckConstraint
+[M6] updated_at = now() tanpa GREATEST (created_at di masa depan melanggar CHECK)
+  gagal di: TestUpdateArticleWithFutureCreatedAtRespectsCheckConstraint
+[M7] title selalu ditimpa (COALESCE dihapus; edit body saja menghapus title)
+  gagal di: TestUpdateArticleKeepsCreatedAtAndMovesSearchResults
+Berkas asli: semua test lolos (40 test tingkat atas, 172 subtest, 0 skip).

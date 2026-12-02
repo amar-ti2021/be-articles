@@ -54,6 +54,32 @@ FROM a JOIN authors au ON au.id = a.author_id`
 	return got, nil
 }
 
+// UpdateArticle mengubah title/body dan updated_at dalam satu statement. created_at tidak disentuh.
+// GREATEST(now(), created_at) menjaga CHECK updated_at >= created_at jika jam server mundur atau
+// created_at berada di masa depan (mis. data impor).
+func (s *Store) UpdateArticle(ctx context.Context, u article.ArticleUpdate) (article.Article, error) {
+	const q = `
+WITH a AS (
+    UPDATE articles
+    SET title      = COALESCE($2::text, title),
+        body       = COALESCE($3::text, body),
+        updated_at = GREATEST(now(), created_at)
+    WHERE id = $1
+    RETURNING id, author_id, title, body, created_at, updated_at
+)
+SELECT ` + articleColumns + `
+FROM a JOIN authors au ON au.id = a.author_id`
+
+	got, err := scanArticle(s.pool.QueryRow(ctx, q, u.ID, u.Title, u.Body))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return article.Article{}, article.ErrArticleNotFound
+		}
+		return article.Article{}, fmt.Errorf("mengedit artikel: %w", err)
+	}
+	return got, nil
+}
+
 // ListArticles mengambil satu halaman memakai keyset pada (created_at DESC, id DESC).
 func (s *Store) ListArticles(ctx context.Context, c article.ListCriteria) (article.Page, error) {
 	var (

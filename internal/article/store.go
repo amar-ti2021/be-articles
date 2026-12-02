@@ -11,6 +11,11 @@ type ArticleStore interface {
 	// dari database. Mengembalikan ErrAuthorNotFound jika AuthorID tidak ada.
 	CreateArticle(ctx context.Context, n NewArticle) (Article, error)
 
+	// UpdateArticle mengubah title dan/atau body (field nil tidak diubah) lalu mengembalikan artikel terbaru.
+	// updated_at diperbarui; created_at TIDAK berubah, sehingga posisi artikel dalam daftar tetap.
+	// Indeks pencarian ikut berubah otomatis. Mengembalikan ErrArticleNotFound jika artikel tidak ada.
+	UpdateArticle(ctx context.Context, u ArticleUpdate) (Article, error)
+
 	// ListArticles mengembalikan satu halaman artikel, terbaru lebih dulu (created_at DESC, id DESC).
 	//
 	// Aturan keyword: tiap kata boleh cocok lewat konfigurasi bahasa mana pun dan semua kata harus terpenuhi (AND).

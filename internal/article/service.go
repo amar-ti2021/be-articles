@@ -47,6 +47,40 @@ func (s *Service) CreateArticle(ctx context.Context, in CreateInput) (Article, e
 	return s.store.CreateArticle(ctx, NewArticle{ID: id, AuthorID: in.AuthorID, Title: title, Body: body})
 }
 
+// UpdateInput adalah masukan mentah untuk mengedit artikel. Field nil berarti tidak diubah.
+type UpdateInput struct {
+	ID    uuid.UUID
+	Title *string
+	Body  *string
+}
+
+// UpdateArticle mengedit title dan/atau body (minimal salah satu). Aturan validasinya sama dengan CreateArticle.
+// Posisi artikel dalam daftar tidak berubah karena urutan memakai created_at.
+func (s *Service) UpdateArticle(ctx context.Context, in UpdateInput) (Article, error) {
+	if in.ID == uuid.Nil {
+		return Article{}, &ValidationError{Field: "id", Code: CodeRequired, Message: "id is required"}
+	}
+	if in.Title == nil && in.Body == nil {
+		return Article{}, &ValidationError{Code: CodeRequired, Message: "at least one of title or body is required"}
+	}
+	u := ArticleUpdate{ID: in.ID}
+	if in.Title != nil {
+		title, err := validateRequiredText("title", *in.Title, MaxTitleChars)
+		if err != nil {
+			return Article{}, err
+		}
+		u.Title = &title
+	}
+	if in.Body != nil {
+		body, err := validateRequiredText("body", *in.Body, MaxBodyChars)
+		if err != nil {
+			return Article{}, err
+		}
+		u.Body = &body
+	}
+	return s.store.UpdateArticle(ctx, u)
+}
+
 // ListInput adalah masukan mentah untuk daftar artikel.
 type ListInput struct {
 	Keyword    string // parameter query
