@@ -89,6 +89,29 @@ type ListInput struct {
 	Cursor     string // token buram dari halaman sebelumnya
 }
 
+// Canonical mengembalikan masukan yang setara dalam bentuk baku: filter yang hanya berisi spasi, tab, CR, atau LF
+// menjadi "", dan Limit nil menjadi DefaultPageSize. Dua masukan dengan Canonical() sama selalu menghasilkan hasil yang
+// sama, sehingga aman dipakai sebagai dasar kunci cache. Sengaja TIDAK menormalisasi lebih jauh (huruf besar/kecil,
+// spasi di dalam nilai): aturan itu hanya didefinisikan di database. Kunci yang lebih halus dari kesetaraan sebenarnya
+// hanya menurunkan hit rate; kunci yang lebih kasar menyajikan hasil yang salah.
+func (in ListInput) Canonical() ListInput {
+	out := in
+	if isBlankFilter(out.Keyword) {
+		out.Keyword = ""
+	}
+	if isBlankFilter(out.AuthorName) {
+		out.AuthorName = ""
+	}
+	limit := DefaultPageSize
+	if out.Limit != nil {
+		limit = *out.Limit
+	}
+	out.Limit = &limit
+	return out
+}
+
+func isBlankFilter(s string) bool { return strings.Trim(s, " \t\r\n") == "" }
+
 // ListArticles memvalidasi masukan lalu mengambil satu halaman artikel.
 func (s *Service) ListArticles(ctx context.Context, in ListInput) (Page, error) {
 	keyword, err := validateFilter("query", in.Keyword, MaxQueryChars)
@@ -156,7 +179,7 @@ func validateFilter(field, raw string, maxChars int) (string, error) {
 			Message: fmt.Sprintf("%s must be at most %d characters (got %d)", field, maxChars, n),
 		}
 	}
-	if strings.Trim(raw, " \t\r\n") == "" {
+	if isBlankFilter(raw) {
 		return "", nil
 	}
 	return raw, nil

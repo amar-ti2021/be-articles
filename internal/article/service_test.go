@@ -296,3 +296,47 @@ func TestUpdateArticlePassesNotFoundThrough(t *testing.T) {
 		t.Errorf("err = %v, want ErrArticleNotFound", err)
 	}
 }
+
+func TestListInputCanonical(t *testing.T) {
+	five := 5
+	tests := []struct {
+		name string
+		in   article.ListInput
+		want article.ListInput
+	}{
+		{"semua kosong, limit bawaan dibuat eksplisit", article.ListInput{}, article.ListInput{Limit: intPtr(article.DefaultPageSize)}},
+		{"filter hanya whitespace menjadi kosong", article.ListInput{Keyword: " \t\r\n", AuthorName: "  "}, article.ListInput{Limit: intPtr(article.DefaultPageSize)}},
+		{"nilai bermakna tidak diubah sama sekali", article.ListInput{Keyword: "  Pajak  Baru ", AuthorName: "Sari  DEWI", Limit: &five, Cursor: "abc"},
+			article.ListInput{Keyword: "  Pajak  Baru ", AuthorName: "Sari  DEWI", Limit: intPtr(5), Cursor: "abc"}},
+		{"NBSP bukan whitespace menurut definisi proyek", article.ListInput{Keyword: " "}, article.ListInput{Keyword: " ", Limit: intPtr(article.DefaultPageSize)}},
+		{"limit di luar rentang tidak diperbaiki", article.ListInput{Limit: intPtr(999)}, article.ListInput{Limit: intPtr(999)}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.in.Canonical()
+			if got.Keyword != tc.want.Keyword || got.AuthorName != tc.want.AuthorName || got.Cursor != tc.want.Cursor || *got.Limit != *tc.want.Limit {
+				t.Errorf("Canonical() = %+v (limit %d), want %+v (limit %d)", got, *got.Limit, tc.want, *tc.want.Limit)
+			}
+		})
+	}
+
+	// Konsistensi dengan Service: masukan yang Canonical-nya sama harus menghasilkan ListCriteria yang sama.
+	a, b := &fakeStore{}, &fakeStore{}
+	in1 := article.ListInput{Keyword: " \t", AuthorName: "x"}
+	in2 := article.ListInput{AuthorName: "x", Limit: intPtr(article.DefaultPageSize)}
+	if _, err := article.NewService(a).ListArticles(context.Background(), in1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := article.NewService(b).ListArticles(context.Background(), in2); err != nil {
+		t.Fatal(err)
+	}
+	if a.listed[0].Keyword != b.listed[0].Keyword || a.listed[0].AuthorName != b.listed[0].AuthorName || a.listed[0].Limit != b.listed[0].Limit {
+		t.Errorf("masukan setara menghasilkan kriteria berbeda: %+v vs %+v", a.listed[0], b.listed[0])
+	}
+	// Canonical idempoten dan tidak mengubah masukan asli.
+	orig := article.ListInput{Keyword: " "}
+	_ = orig.Canonical()
+	if orig.Limit != nil || orig.Keyword != " " {
+		t.Errorf("masukan asli berubah: %+v", orig)
+	}
+}
