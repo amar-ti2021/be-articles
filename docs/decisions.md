@@ -169,6 +169,23 @@ Kualitas test: uji mutasi menemukan bahwa test urutan awal tidak mendeteksi hila
 kebetulan menyembunyikannya). Test ditambah (`TestOrderingAndKeysetDoNotDependOnPlanner`, seqscan + sort dipaksa) lalu
 keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs/ai-usage-notes.md`.
 
+## Keputusan langkah 4 (HTTP)
+
+| Hal | Keputusan | Alasan |
+|---|---|---|
+| Status validasi | 400 untuk semua kegagalan validasi; 422 hanya untuk `author_id` yang valid tetapi tidak ada | Membedakan "permintaan salah bentuk" dari "rujukan ke sumber daya yang tidak ada". Klien dapat bereaksi berbeda (perbaiki input vs buat author dulu). |
+| Amplop galat | Satu bentuk untuk semua non-2xx, termasuk 404/405 dari router | Klien cukup satu parser. Router bawaan `ServeMux` menjawab 404/405 dengan teks polos, jadi pencocokan metode dilakukan sendiri. |
+| `PATCH` | Field tidak ada = tidak diubah; `null` = ditolak; `{}` = 400; string kosong = 400 (`required`) | `null` ambigu (hapus atau abaikan), dan title/body tidak boleh kosong. Memakai `json.RawMessage` untuk membedakan "tidak ada" dari `null`. |
+| Field tidak dikenal | Ditolak (`DisallowUnknownFields`), mis. `author_id` pada PATCH | Salah ketik (`judul`) tidak boleh diam-diam diabaikan; `author_id` memang tidak bisa diubah. |
+| Parameter query | Parameter ganda ditolak; `limit` harus bilangan bulat; nama yang tidak dikenal diabaikan | Ganda ambigu. Tidak menolak nama tak dikenal agar klien tetap kompatibel bila parameter ditambah (kekurangan: salah ketik `limt` tidak terdeteksi). |
+| `author_id` | Hanya bentuk kanonik 36 karakter (huruf besar/kecil boleh); `urn:`, kurung kurawal, tanpa tanda hubung ditolak | `uuid.Parse` menerima banyak bentuk; satu bentuk lebih mudah diprediksi. |
+| Batas body | 2 MiB (byte) lewat `MaxBytesReader`, 413 bila lebih | Body 100.000 karakter ber-escape penuh ~1,2 MB. Diuji dengan body 100.000 karakter `\u0001` (diterima) dan >2 MiB (413). |
+| Timeout | 10 dtk per permintaan (konteks), `ReadHeaderTimeout` 5 dtk, `ReadTimeout` 15 dtk, `WriteTimeout` 30 dtk | Konvensional. Konteks dibatalkan akan membatalkan query Postgres. |
+| Log akses | Metode, path, status, byte, durasi (ms), request id; **tanpa query string** | Query berisi teks pencarian pengguna. Diverifikasi pada container: 0 kemunculan kata pencarian di log. |
+| JSON | HTML tidak di-escape (`<`, `&` apa adanya); `items` selalu `[]` bila kosong, `next_cursor` `null` | Lebih ramah klien; diuji dengan mutasi. |
+| Container | Image `scratch` (21 MB), biner statis, pengguna 65532, rootfs read-only, `cap_drop: ALL`; migrasi sebagai service sekali jalan | `app` menunggu `migrate` selesai. Healthcheck memakai biner itu sendiri (`api -healthcheck`) karena tidak ada curl. |
+| Author | Belum ada `POST /authors`; skrip smoke membuat author lewat SQL | Di luar yang diwajibkan; ditandai di `docs/api.md`. |
+
 ## Indeks bukti
 
 | Berkas | Isi |
@@ -182,3 +199,6 @@ keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs
 | `docs/evidence/03-fts-limits-test.log` | Test karakterisasi tersimpan/terindeks/dapat ditemukan (23 test dan subtest lolos) |
 | `docs/evidence/04-test-integration.log` | Output `make test-integration` penuh setelah langkah 3 (domain, port, adapter) |
 | `docs/evidence/04-mutation-check.txt` | Uji mutasi pada adapter: empat kerusakan sengaja, semua digagalkan test (setelah test urutan diperkuat) |
+| `docs/evidence/05-test-integration-http.log` | Output `make test-integration` penuh setelah handler HTTP ditambahkan |
+| `docs/evidence/05-http-mutation-check.txt` | Sepuluh mutasi pada lapisan HTTP, semua tertangkap |
+| `docs/evidence/05-http-live-transcript.txt` | Transkrip `scripts/http-smoke.sh` terhadap container sungguhan (38 pemeriksaan: validasi, pagination, filter author senama, edit tanpa mengubah created_at) |
