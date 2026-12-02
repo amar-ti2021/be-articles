@@ -12,7 +12,7 @@ di container `article-be-db` (bukan database `article` milik pengembangan). Mani
 
 | Sifat | Nilai terukur di database |
 |---|---|
-| Artikel / author | 1.000.000 / 42.006 (sekitar 2.000 author tanpa artikel) |
+| Artikel / author | 1.000.000 / 42.006 (2.213 author tanpa artikel) |
 | Author terbesar | "Redaksi Nusantara": 300.000 artikel (tepat 30,00%) |
 | Nama sama dengan author besar | satu author "Redaksi Nusantara" lain dengan 40 artikel (long-tail) |
 | Author pengukur | "Probe 1/50/500/5000 Artikel" (1, 50, 500, 5.000 artikel) |
@@ -73,11 +73,11 @@ Waktu di bawah adalah *Execution Time* run 1 / run 3 (hangat). Semua mengembalik
 
 | Query | Plan | Run 1 / 3 | Buffer (hit+read) |
 |---|---|---|---|
-| Q1 daftar tanpa filter | `Index Scan articles_created_at_id_idx` + `Limit` | 0,45 / 0,06 ms | 146 |
-| Q1b sama, kursor di tengah (baris ke-500.001) | idem, `Index Cond` pada kursor | 1,6 / 0,07 ms | sekitar 150 |
+| Q1 daftar tanpa filter | `Index Scan articles_created_at_id_idx` + `Limit` | 0,45 / 0,06 ms | 67 |
+| Q1b sama, kursor di tengah (baris ke-500.001) | idem, `Index Cond` pada kursor | 1,6 / 0,07 ms | 58 |
 | **Q2 author besar** | `Nested Loop` 300.040 baris + `Sort` top-N + `Limit` | **390 / 361 ms** | **154.366** |
-| **Q2b author besar, kursor di tengah** | idem | **228 / 196 ms** | sekitar 98.000 |
-| Q3 author long-tail (50 artikel) | `Index Scan articles_author_created_at_id_idx` | 0,30 / 0,05 ms | 204 |
+| **Q2b author besar, kursor di tengah** | idem | **228 / 196 ms** | **82.929** |
+| Q3 author long-tail (50 artikel) | `Index Scan articles_author_created_at_id_idx` | 0,30 / 0,05 ms | 59 |
 | Q4 keyword `xorvanik` (10%) | `Index Scan articles_created_at_id_idx` + filter `@@` | 1,25 / 0,57 ms | 902 |
 
 Q1, Q3, Q4 baik. **Q2 bermasalah**, dan penyebabnya bukan indeks yang hilang:
