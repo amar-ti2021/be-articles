@@ -1,0 +1,36 @@
+# SQL yang dikirim aplikasi untuk GET /articles, ditangkap dari log Postgres (log_statement=all pada article_bench)
+# Permintaan: limit=20 (aplikasi mengirim LIMIT limit+1 = 21). Parameter terlihat pada baris DETAIL.
+# Request: (1) tanpa filter, (2) author=Redaksi Nusantara, (3) author=Probe 50 Artikel, (4) query=xorvanik.
+# Catatan: untuk keyword ada query pendahulu (membangun teks tsquery); query utama menerimanya sebagai parameter teks.
+
+2026-12-02 18:05:22.696 UTC [22812] LOG:  execute stmtcache_6a28de3c38a644bcdd01e76b30ff073d78d6cf869ddc3528: SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM articles a JOIN authors au ON au.id = a.author_id
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $1
+2026-12-02 18:05:22.696 UTC [22812] DETAIL:  Parameters: $1 = '21'
+2026-12-02 18:05:22.711 UTC [22812] LOG:  execute stmtcache_a41ce24bbaa2f975e772a410dd1d66cb762825b02ce47c1b: SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM articles a JOIN authors au ON au.id = a.author_id
+	WHERE a.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2
+2026-12-02 18:05:22.711 UTC [22812] DETAIL:  Parameters: $1 = 'Redaksi Nusantara', $2 = '21'
+2026-12-02 18:05:23.449 UTC [22812] LOG:  execute stmtcache_a41ce24bbaa2f975e772a410dd1d66cb762825b02ce47c1b: SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM articles a JOIN authors au ON au.id = a.author_id
+	WHERE a.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2
+2026-12-02 18:05:23.449 UTC [22812] DETAIL:  Parameters: $1 = 'Probe 50 Artikel', $2 = '21'
+2026-12-02 18:05:23.461 UTC [22812] LOG:  execute stmtcache_9c3792d8345807ef0b9c9592b112fb49d02aeab195239da3: 
+	SELECT string_agg('(' || q::text || ')', ' & ')
+	FROM (
+	    SELECT plainto_tsquery('indonesian', t) || plainto_tsquery('english', t) AS q
+	    FROM unnest($1::text[]) AS t
+	) s
+	WHERE numnode(q) > 0
+2026-12-02 18:05:23.461 UTC [22812] DETAIL:  Parameters: $1 = '{xorvanik}'
+2026-12-02 18:05:23.462 UTC [22812] LOG:  execute stmtcache_01626f75143b932e34c013782e0eb83ee68012683b4d26bd: SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+	FROM articles a JOIN authors au ON au.id = a.author_id
+	WHERE a.search_tsv @@ $1::text::tsquery
+	ORDER BY a.created_at DESC, a.id DESC
+	LIMIT $2
+2026-12-02 18:05:23.462 UTC [22812] DETAIL:  Parameters: $1 = '(''xorvanik'' | ''xorvanik'')', $2 = '21'

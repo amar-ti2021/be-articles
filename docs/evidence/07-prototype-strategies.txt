@@ -1,0 +1,62 @@
+W=5000
+kata       author               strategi  rows        ms       buf
+None       Redaksi Nusantara    baseline    21     365.2    154359
+None       Redaksi Nusantara    window      21       8.2      3797
+None       Redaksi Nusantara    lateral     21       0.1        57
+None       Probe 5000 Artikel   baseline    21       4.2      5009
+None       Probe 5000 Artikel   window      21       8.0      5072
+None       Probe 5000 Artikel   lateral     21       0.1        33
+xavimura   None                 baseline    10    2379.8   2980083
+xavimura   None                 window       0       9.7     15096
+xavimura   None                 gin         10       0.1        87
+zxqvium    None                 baseline     0    2367.7   2980053
+zxqvium    None                 window       0       9.2     15096
+zxqvium    None                 gin          0       0.0         7
+xorimax    None                 baseline    21    2270.7   2868426
+xorimax    None                 window       0      10.5     15096
+xorimax    None                 gin         21       9.3      5264
+qaldenor   None                 baseline    21    1347.1   1708686
+qaldenor   None                 window       0       9.5     15096
+qaldenor   None                 gin         21       5.9      2271
+qbiratem   None                 baseline    21     649.6    780288
+qbiratem   None                 window       0      10.2     15096
+qbiratem   None                 gin         21       0.2       254
+qlimerak   None                 baseline    21      69.8    106473
+qlimerak   None                 window       4       9.6     15108
+qlimerak   None                 gin         21       2.6      2145
+quendoral  None                 baseline    21      31.8     49647
+quendoral  None                 window       7       9.6     15117
+quendoral  None                 gin         21       1.4      1153
+qeltrasi   None                 baseline    21       4.6      7039
+qeltrasi   None                 window      21       4.4      7039
+qeltrasi   None                 gin         21      12.1      9900
+yang       None                 baseline    21       0.1       146
+yang       None                 window      21       0.1       149
+yang       None                 gin         21    2461.9   2943990
+xorvanik   None                 baseline    21       0.6       902
+xorvanik   None                 window      21       0.6       905
+xorvanik   None                 gin         21    2261.6   2943990
+yang       Redaksi Nusantara    baseline    21    1152.5    991463
+yang       Redaksi Nusantara    window      21       8.8      3902
+yang       Redaksi Nusantara    gin         21    1286.1    980225
+xorvanik   Redaksi Nusantara    baseline    21    1001.7    991463
+xorvanik   Redaksi Nusantara    window      21       9.2      4497
+xorvanik   Redaksi Nusantara    gin         21    1100.5    980225
+qrindavo   Redaksi Nusantara    baseline    21    1019.8    991463
+qrindavo   Redaksi Nusantara    window      21       9.7      5269
+qrindavo   Redaksi Nusantara    gin         21     162.1     94387
+xenolga    Redaksi Nusantara    baseline    10    1073.8    991463
+xenolga    Redaksi Nusantara    window       0      18.8     17906
+xenolga    Redaksi Nusantara    gin         10      33.4      3915
+xavimura   Redaksi Nusantara    baseline     1     989.6    991463
+xavimura   Redaksi Nusantara    window       0      19.1     17906
+xavimura   Redaksi Nusantara    gin          1      34.8      3847
+xastelor   Redaksi Nusantara    baseline     0    1045.3    991463
+xastelor   Redaksi Nusantara    window       0      20.2     17906
+xastelor   Redaksi Nusantara    gin          0      60.1     29024
+qlimerak   Probe 5000 Artikel   baseline    21      14.3     19781
+qlimerak   Probe 5000 Artikel   window      21       9.0      5307
+qlimerak   Probe 5000 Artikel   gin         21       3.2      2214
+xorvanik   Probe 5000 Artikel   baseline    21      13.5     19781
+xorvanik   Probe 5000 Artikel   window      21       9.7      5731
+xorvanik   Probe 5000 Artikel   gin         21      15.1     19922

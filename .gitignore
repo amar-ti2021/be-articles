@@ -3,3 +3,4 @@ docs/assessment-document
 .env
 *.test
 *.out
+__pycache__/

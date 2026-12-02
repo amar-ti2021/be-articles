@@ -1,0 +1,44 @@
+== Mesin ==
+CPU(s):                                  8
+Model name:                              11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      4
+CPU(s) scaling MHz:                      69%
+CPU max MHz:                             4200.0000
+CPU min MHz:                             400.0000
+L2 cache:                                5 MiB (4 instances)
+L3 cache:                                8 MiB (1 instance)
+governor: powersave
+total        used        free      shared  buff/cache   available
+Mem:            15Gi       9.0Gi       480Mi       1.2Gi       7.5Gi       6.4Gi
+Linux 6.12.38+kali-amd64 x86_64
+nvme0n1 SKHynix_HFS512GDE9X081N 476.9G    0
+Docker version 28.4.0, build d8eb465
+== Postgres ==
+PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+
+default_statistics_target = 100
+effective_cache_size = 5242888kB
+effective_io_concurrency = 1
+gin_pending_list_limit = 4096kB
+jit = on
+maintenance_work_mem = 65536kB
+max_parallel_workers_per_gather = 2
+max_wal_size = 1024MB
+random_page_cost = 4
+seq_page_cost = 1
+shared_buffers = 163848kB
+work_mem = 4096kB
+
+== Ukuran ==
+articles=1000000
+
+authors=42006
+
+tabel (heap+toast)=3491 MB, gin=500 MB, semua indeks=686 MB, total=4176 MB
+
+articles_author_created_at_id_idx 86 MB
+articles_created_at_id_idx 69 MB
+articles_pkey 30 MB
+articles_search_tsv_idx 500 MB
+

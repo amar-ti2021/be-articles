@@ -1,0 +1,492 @@
+====================================================================================================
+Q1  daftar tanpa filter, halaman pertama
+====================================================================================================
+PREPARE s(bigint) AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+FROM articles a JOIN authors au ON au.id = a.author_id
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $1;
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.72..10.21 rows=21 width=851) (actual time=0.188..0.397 rows=21 loops=1)
+  Buffers: shared hit=32 read=35
+  ->  Nested Loop  (cost=0.72..451077.98 rows=999160 width=851) (actual time=0.187..0.395 rows=21 loops=1)
+        Buffers: shared hit=32 read=35
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..421663.62 rows=999160 width=838) (actual time=0.021..0.047 rows=21 loops=1)
+              Buffers: shared hit=3 read=4
+        ->  Memoize  (cost=0.30..0.32 rows=1 width=29) (actual time=0.016..0.016 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 1  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=29 read=31
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.009..0.009 rows=1 loops=20)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=29 read=31
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=268 read=26
+Planning Time: 0.963 ms
+Execution Time: 0.452 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.72..10.21 rows=21 width=851) (actual time=0.121..0.166 rows=21 loops=1)
+  Buffers: shared hit=67
+  ->  Nested Loop  (cost=0.72..451077.98 rows=999160 width=851) (actual time=0.120..0.164 rows=21 loops=1)
+        Buffers: shared hit=67
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..421663.62 rows=999160 width=838) (actual time=0.006..0.009 rows=21 loops=1)
+              Buffers: shared hit=7
+        ->  Memoize  (cost=0.30..0.32 rows=1 width=29) (actual time=0.007..0.007 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 1  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=60
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=20)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=60
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=14
+Planning Time: 0.158 ms
+Execution Time: 0.181 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.72..10.21 rows=21 width=851) (actual time=0.017..0.051 rows=21 loops=1)
+  Buffers: shared hit=67
+  ->  Nested Loop  (cost=0.72..451077.98 rows=999160 width=851) (actual time=0.017..0.050 rows=21 loops=1)
+        Buffers: shared hit=67
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..421663.62 rows=999160 width=838) (actual time=0.003..0.006 rows=21 loops=1)
+              Buffers: shared hit=7
+        ->  Memoize  (cost=0.30..0.32 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 1  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=60
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=20)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=60
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=14
+Planning Time: 0.111 ms
+Execution Time: 0.061 ms
+
+====================================================================================================
+Q1b daftar tanpa filter, cursor di tengah (baris ke-500.001)
+====================================================================================================
+PREPARE s(timestamptz, uuid, bigint) AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+FROM articles a JOIN authors au ON au.id = a.author_id
+WHERE (a.created_at, a.id) < ($1::timestamptz, $2::uuid)
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $3;
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.72..16.26 rows=21 width=851) (actual time=0.329..1.544 rows=21 loops=1)
+  Buffers: shared hit=29 read=29
+  ->  Nested Loop  (cost=0.72..369599.29 rows=499670 width=851) (actual time=0.328..1.541 rows=21 loops=1)
+        Buffers: shared hit=29 read=29
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..352641.22 rows=499670 width=838) (actual time=0.116..0.133 rows=21 loops=1)
+              Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+              Buffers: shared hit=2 read=5
+        ->  Memoize  (cost=0.30..0.32 rows=1 width=29) (actual time=0.067..0.067 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 4  Misses: 17  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=27 read=24
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.075..0.075 rows=1 loops=17)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=27 read=24
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=286
+Planning Time: 0.643 ms
+Execution Time: 1.595 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.72..16.26 rows=21 width=851) (actual time=0.114..0.154 rows=21 loops=1)
+  Buffers: shared hit=58
+  ->  Nested Loop  (cost=0.72..369599.29 rows=499670 width=851) (actual time=0.114..0.152 rows=21 loops=1)
+        Buffers: shared hit=58
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..352641.22 rows=499670 width=838) (actual time=0.006..0.009 rows=21 loops=1)
+              Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+              Buffers: shared hit=7
+        ->  Memoize  (cost=0.30..0.32 rows=1 width=29) (actual time=0.007..0.007 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 4  Misses: 17  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=51
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=17)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=51
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=14
+Planning Time: 0.153 ms
+Execution Time: 0.165 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.72..16.26 rows=21 width=851) (actual time=0.021..0.055 rows=21 loops=1)
+  Buffers: shared hit=58
+  ->  Nested Loop  (cost=0.72..369599.29 rows=499670 width=851) (actual time=0.020..0.053 rows=21 loops=1)
+        Buffers: shared hit=58
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..352641.22 rows=499670 width=838) (actual time=0.006..0.009 rows=21 loops=1)
+              Index Cond: (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid))
+              Buffers: shared hit=7
+        ->  Memoize  (cost=0.30..0.32 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 4  Misses: 17  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=51
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=17)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=51
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=14
+Planning Time: 0.129 ms
+Execution Time: 0.067 ms
+
+====================================================================================================
+Q2  author besar 'Redaksi Nusantara' (300.000 artikel + 1 author senama kecil), halaman pertama
+====================================================================================================
+PREPARE s(text, bigint) AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+FROM articles a JOIN authors au ON au.id = a.author_id
+WHERE a.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $2;
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=67.57..67.62 rows=21 width=851) (actual time=390.220..390.225 rows=21 loops=1)
+  Buffers: shared hit=11310 read=143055 written=3
+  ->  Sort  (cost=67.57..67.69 rows=48 width=851) (actual time=390.219..390.222 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 51kB
+        Buffers: shared hit=11310 read=143055 written=3
+        ->  Nested Loop  (cost=1.00..66.27 rows=48 width=851) (actual time=0.047..327.983 rows=300040 loops=1)
+              Buffers: shared hit=11304 read=143055 written=3
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.029..0.043 rows=2 loops=1)
+                    Buffers: shared hit=5 read=4
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.019..0.021 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=1 read=2
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.008..0.008 rows=1 loops=2)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=4 read=2
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.97 rows=70 width=838) (actual time=0.013..148.058 rows=150020 loops=2)
+                    Index Cond: (author_id = au.id)
+                    Buffers: shared hit=11299 read=143051 written=3
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=325
+Planning Time: 1.004 ms
+Execution Time: 390.258 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=67.57..67.62 rows=21 width=851) (actual time=351.771..351.776 rows=21 loops=1)
+  Buffers: shared hit=11305 read=143054
+  ->  Sort  (cost=67.57..67.69 rows=48 width=851) (actual time=351.770..351.774 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 51kB
+        Buffers: shared hit=11305 read=143054
+        ->  Nested Loop  (cost=1.00..66.27 rows=48 width=851) (actual time=0.027..289.922 rows=300040 loops=1)
+              Buffers: shared hit=11305 read=143054
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.018..0.031 rows=2 loops=1)
+                    Buffers: shared hit=4 read=5
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.012..0.013 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=1 read=2
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.007..0.007 rows=1 loops=2)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=3 read=3
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.97 rows=70 width=838) (actual time=0.010..129.722 rows=150020 loops=2)
+                    Index Cond: (author_id = au.id)
+                    Buffers: shared hit=11301 read=143049
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31 read=9
+Planning Time: 0.439 ms
+Execution Time: 351.798 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=67.57..67.62 rows=21 width=851) (actual time=361.466..361.470 rows=21 loops=1)
+  Buffers: shared hit=11306 read=143053
+  ->  Sort  (cost=67.57..67.69 rows=48 width=851) (actual time=361.465..361.468 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 51kB
+        Buffers: shared hit=11306 read=143053
+        ->  Nested Loop  (cost=1.00..66.27 rows=48 width=851) (actual time=0.024..298.335 rows=300040 loops=1)
+              Buffers: shared hit=11306 read=143053
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.014..0.027 rows=2 loops=1)
+                    Buffers: shared hit=4 read=5
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.010..0.011 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=1 read=2
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.006..0.006 rows=1 loops=2)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=3 read=3
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.97 rows=70 width=838) (actual time=0.010..133.616 rows=150020 loops=2)
+                    Index Cond: (author_id = au.id)
+                    Buffers: shared hit=11302 read=143048
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31 read=9
+Planning Time: 0.429 ms
+Execution Time: 361.488 ms
+
+====================================================================================================
+Q2b author besar, cursor di tengah
+====================================================================================================
+PREPARE s(text, timestamptz, uuid, bigint) AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+FROM articles a JOIN authors au ON au.id = a.author_id
+WHERE a.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+  AND (a.created_at, a.id) < ($2::timestamptz, $3::uuid)
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $4;
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=65.07..65.12 rows=21 width=851) (actual time=228.247..228.252 rows=21 loops=1)
+  Buffers: shared hit=9199 read=73736
+  ->  Sort  (cost=65.07..65.13 rows=24 width=851) (actual time=228.246..228.249 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 51kB
+        Buffers: shared hit=9199 read=73736
+        ->  Nested Loop  (cost=1.00..64.52 rows=24 width=851) (actual time=6.588..193.416 rows=161718 loops=1)
+              Buffers: shared hit=9193 read=73736
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.027..0.040 rows=2 loops=1)
+                    Buffers: shared hit=4 read=5
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.017..0.018 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=1 read=2
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.008..0.008 rows=1 loops=2)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=3 read=3
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.44 rows=35 width=838) (actual time=3.285..88.115 rows=80859 loops=2)
+                    Index Cond: ((author_id = au.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                    Buffers: shared hit=9189 read=73731
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=267 read=50
+Planning Time: 1.234 ms
+Execution Time: 228.299 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=65.07..65.12 rows=21 width=851) (actual time=190.598..190.603 rows=21 loops=1)
+  Buffers: shared hit=9193 read=73736
+  ->  Sort  (cost=65.07..65.13 rows=24 width=851) (actual time=190.597..190.601 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 51kB
+        Buffers: shared hit=9193 read=73736
+        ->  Nested Loop  (cost=1.00..64.52 rows=24 width=851) (actual time=0.030..156.081 rows=161718 loops=1)
+              Buffers: shared hit=9193 read=73736
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.019..0.032 rows=2 loops=1)
+                    Buffers: shared hit=4 read=5
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.013..0.014 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=1 read=2
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.007..0.007 rows=1 loops=2)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=3 read=3
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.44 rows=35 width=838) (actual time=0.010..69.257 rows=80859 loops=2)
+                    Index Cond: ((author_id = au.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                    Buffers: shared hit=9189 read=73731
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31 read=9
+Planning Time: 0.499 ms
+Execution Time: 190.629 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=65.07..65.12 rows=21 width=851) (actual time=196.347..196.352 rows=21 loops=1)
+  Buffers: shared hit=9193 read=73736
+  ->  Sort  (cost=65.07..65.13 rows=24 width=851) (actual time=196.346..196.350 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 51kB
+        Buffers: shared hit=9193 read=73736
+        ->  Nested Loop  (cost=1.00..64.52 rows=24 width=851) (actual time=0.024..161.979 rows=161718 loops=1)
+              Buffers: shared hit=9193 read=73736
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.014..0.027 rows=2 loops=1)
+                    Buffers: shared hit=4 read=5
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.010..0.011 rows=2 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'redaksi nusantara'::text)
+                          Buffers: shared hit=1 read=2
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.006..0.006 rows=1 loops=2)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=3 read=3
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.44 rows=35 width=838) (actual time=0.010..72.522 rows=80859 loops=2)
+                    Index Cond: ((author_id = au.id) AND (ROW(created_at, id) < ROW('2026-04-01 00:03:18.878214+00'::timestamp with time zone, '019d465a-08de-73be-9399-75bd20bef655'::uuid)))
+                    Buffers: shared hit=9189 read=73731
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=31 read=9
+Planning Time: 0.439 ms
+Execution Time: 196.372 ms
+
+====================================================================================================
+Q3  author long-tail 'Probe 50 Artikel' (50 artikel), halaman pertama
+====================================================================================================
+PREPARE s(text, bigint) AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+FROM articles a JOIN authors au ON au.id = a.author_id
+WHERE a.author_id IN (SELECT id FROM authors WHERE normalize_author_name(name) = normalize_author_name($1::text))
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $2;
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=67.57..67.62 rows=21 width=851) (actual time=0.261..0.264 rows=21 loops=1)
+  Buffers: shared hit=10 read=55
+  ->  Sort  (cost=67.57..67.69 rows=48 width=851) (actual time=0.260..0.262 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 54kB
+        Buffers: shared hit=10 read=55
+        ->  Nested Loop  (cost=1.00..66.27 rows=48 width=851) (actual time=0.043..0.214 rows=50 loops=1)
+              Buffers: shared hit=4 read=55
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.027..0.028 rows=1 loops=1)
+                    Buffers: shared hit=3 read=3
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.019..0.019 rows=1 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'probe 50 artikel'::text)
+                          Buffers: shared hit=1 read=2
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.007..0.007 rows=1 loops=1)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=2 read=1
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.97 rows=70 width=838) (actual time=0.015..0.179 rows=50 loops=1)
+                    Index Cond: (author_id = au.id)
+                    Buffers: shared hit=1 read=52
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=268 read=57
+Planning Time: 1.126 ms
+Execution Time: 0.295 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=67.57..67.62 rows=21 width=851) (actual time=0.064..0.066 rows=21 loops=1)
+  Buffers: shared hit=59
+  ->  Sort  (cost=67.57..67.69 rows=48 width=851) (actual time=0.063..0.065 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 54kB
+        Buffers: shared hit=59
+        ->  Nested Loop  (cost=1.00..66.27 rows=48 width=851) (actual time=0.015..0.043 rows=50 loops=1)
+              Buffers: shared hit=59
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.010..0.011 rows=1 loops=1)
+                    Buffers: shared hit=6
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.005..0.006 rows=1 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'probe 50 artikel'::text)
+                          Buffers: shared hit=3
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.004..0.004 rows=1 loops=1)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=3
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.97 rows=70 width=838) (actual time=0.004..0.025 rows=50 loops=1)
+                    Index Cond: (author_id = au.id)
+                    Buffers: shared hit=53
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=40
+Planning Time: 0.376 ms
+Execution Time: 0.084 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=67.57..67.62 rows=21 width=851) (actual time=0.038..0.040 rows=21 loops=1)
+  Buffers: shared hit=59
+  ->  Sort  (cost=67.57..67.69 rows=48 width=851) (actual time=0.038..0.039 rows=21 loops=1)
+        Sort Key: a.created_at DESC, a.id DESC
+        Sort Method: top-N heapsort  Memory: 54kB
+        Buffers: shared hit=59
+        ->  Nested Loop  (cost=1.00..66.27 rows=48 width=851) (actual time=0.009..0.024 rows=50 loops=1)
+              Buffers: shared hit=59
+              ->  Nested Loop  (cost=0.58..28.94 rows=2 width=45) (actual time=0.005..0.006 rows=1 loops=1)
+                    Buffers: shared hit=6
+                    ->  Index Scan using authors_name_normalized_idx on authors  (cost=0.29..12.32 rows=2 width=16) (actual time=0.003..0.004 rows=1 loops=1)
+                          Index Cond: (lower(btrim(regexp_replace(name, '[ \t\r\n]+'::text, ' '::text, 'g'::text), ' '::text)) = 'probe 50 artikel'::text)
+                          Buffers: shared hit=3
+                    ->  Index Scan using authors_pkey on authors au  (cost=0.29..8.31 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=1)
+                          Index Cond: (id = authors.id)
+                          Buffers: shared hit=3
+              ->  Index Scan using articles_author_created_at_id_idx on articles a  (cost=0.42..17.97 rows=70 width=838) (actual time=0.002..0.013 rows=50 loops=1)
+                    Index Cond: (author_id = au.id)
+                    Buffers: shared hit=53
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=40
+Planning Time: 0.332 ms
+Execution Time: 0.050 ms
+
+====================================================================================================
+Q4  keyword 'xorvanik' (10% artikel), halaman pertama
+====================================================================================================
+PREPARE s(text, bigint) AS
+SELECT a.id, a.author_id, au.name, a.title, a.body, a.created_at, a.updated_at
+FROM articles a JOIN authors au ON au.id = a.author_id
+WHERE a.search_tsv @@ $1::text::tsquery
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT $2;
+
+--- run 1 (pertama setelah restart/beban lain) ---
+Limit  (cost=0.72..49.51 rows=21 width=851) (actual time=0.222..1.195 rows=21 loops=1)
+  Buffers: shared hit=758 read=167
+  ->  Nested Loop  (cost=0.72..433394.81 rows=186540 width=851) (actual time=0.221..1.193 rows=21 loops=1)
+        Buffers: shared hit=758 read=167
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..424161.52 rows=186540 width=838) (actual time=0.100..0.937 rows=21 loops=1)
+              Filter: (search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 246
+              Buffers: shared hit=729 read=136
+        ->  Memoize  (cost=0.30..0.33 rows=1 width=29) (actual time=0.012..0.012 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 1  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=29 read=31
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.32 rows=1 width=29) (actual time=0.007..0.007 rows=1 loops=20)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=29 read=31
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=314 read=4
+Planning Time: 0.706 ms
+Execution Time: 1.248 ms
+
+--- run 2 (hangat) ---
+Limit  (cost=0.72..49.51 rows=21 width=851) (actual time=0.132..0.684 rows=21 loops=1)
+  Buffers: shared hit=902
+  ->  Nested Loop  (cost=0.72..433394.81 rows=186540 width=851) (actual time=0.131..0.682 rows=21 loops=1)
+        Buffers: shared hit=902
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..424161.52 rows=186540 width=838) (actual time=0.021..0.529 rows=21 loops=1)
+              Filter: (search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 246
+              Buffers: shared hit=842
+        ->  Memoize  (cost=0.30..0.33 rows=1 width=29) (actual time=0.007..0.007 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 1  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=60
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.32 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=20)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=60
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.171 ms
+Execution Time: 0.696 ms
+
+--- run 3 (hangat) ---
+Limit  (cost=0.72..49.51 rows=21 width=851) (actual time=0.032..0.554 rows=21 loops=1)
+  Buffers: shared hit=902
+  ->  Nested Loop  (cost=0.72..433394.81 rows=186540 width=851) (actual time=0.032..0.552 rows=21 loops=1)
+        Buffers: shared hit=902
+        ->  Index Scan using articles_created_at_id_idx on articles a  (cost=0.42..424161.52 rows=186540 width=838) (actual time=0.018..0.502 rows=21 loops=1)
+              Filter: (search_tsv @@ '''xorvanik'' | ''xorvanik'''::tsquery)
+              Rows Removed by Filter: 246
+              Buffers: shared hit=842
+        ->  Memoize  (cost=0.30..0.33 rows=1 width=29) (actual time=0.002..0.002 rows=1 loops=21)
+              Cache Key: a.author_id
+              Cache Mode: logical
+              Hits: 1  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=60
+              ->  Index Scan using authors_pkey on authors au  (cost=0.29..0.32 rows=1 width=29) (actual time=0.001..0.001 rows=1 loops=20)
+                    Index Cond: (id = a.author_id)
+                    Buffers: shared hit=60
+Settings: plan_cache_mode = 'force_custom_plan'
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.199 ms
+Execution Time: 0.565 ms
+

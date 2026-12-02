@@ -23,8 +23,24 @@ benar kan?"
 umum itu justru kasus baik. Risiko sebenarnya ada pada estimasi yang meleset, kata langka atau tidak ada yang cocok,
 dan sebaran cocok yang mengumpul. AI mengakui klaim terlalu kuat dan mengusulkan matriks uji selektivitas.
 
-**Bukti yang masih harus dilampirkan:** EXPLAIN (ANALYZE, BUFFERS) pada seed >= 1.000.000 artikel untuk kata sangat
-umum, menengah, langka, dan tidak ada yang cocok (langkah 6). Tanpa plan itu, kandidat ini belum lengkap.
+**Bukti (langkah 6, 1.000.000 artikel, `docs/query-plans.md` dan `docs/evidence/07-baseline-matrix.md`):** koreksi user terbukti benar,
+dan separuh klaim AI yang lain ternyata benar tetapi dengan alasan yang berbeda.
+
+| Kata | Dokumen cocok | Waktu (hangat) | Buffer | Plan |
+|---|---:|---:|---:|---|
+| `yang` | 679.201 (68%) | 0,1 ms | 146 | `Index Scan` pada `created_at`, berhenti di 21 cocok |
+| `xorvanik` | 100.000 (10%) | 0,6 ms | 902 | idem |
+| `xavimura` | 10 | 2.483 ms | 2.980.083 | idem, tetapi memindai seluruh indeks |
+| `zxqvium` | 0 | 2.496 ms | 2.980.053 | idem |
+| `xorimax` (1%, hanya di 10% waktu tertua) | 10.000 | 2.266 ms | 2.868.426 | idem |
+
+Jadi "kata umum memaksa sort besar" salah: kata umum adalah kasus tercepat. "Kata langka membuat scan indeks `created_at` terlalu lama" benar,
+tetapi penyebabnya bukan jumlah cocok semata: statistik tsvector hanya mengenal 1000 kata tersering dan menganggap kata lain berfrekuensi
+sekitar 0,5-1%, serta mengasumsikan sebaran waktu seragam. Kata yang cocok di kurang dari 21 artikel, atau yang cocoknya menumpuk di waktu lama, tidak
+pernah memenuhi `LIMIT`. Perbedaan frekuensi yang sama (1%) memberi hasil 0,3 ms (`qrelundo`, 14 hari terakhir) sampai 2.266 ms (`xorimax`, waktu tertua).
+
+**Tindakan pengganti:** AI mengakui klaim terlalu kuat, mengukur matriks pada data nyata, lalu memprototipkan strategi jendela terbatas dengan
+cadangan GIN (`docs/evidence/07-prototype-strategies.txt`) yang mengubah kasus terburuk dari sekitar 2,4 detik menjadi sekitar 10 ms.
 
 ## Kandidat kegagalan AI nyata #2: test yang ditulis AI tidak mendeteksi kode yang rusak
 
