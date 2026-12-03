@@ -222,7 +222,8 @@ Seluruh pekerjaan dibantu Claude (Claude Code, model Sonnet 5.5), dengan keputus
 - **Keputusan oleh saya:** daftar di tabel "Keputusan utama" dan `docs/decisions.md`; default konvensional yang dipilih AI dicatat terpisah dan bertanda. Saya yang menyetujui perbaikan query langkah 6.
 - **Catatan tentang PDF assessment:** berkas PDF memuat blok teks yang ditujukan kepada asisten AI (mis. mengubah nama modul/tabel, mengganti desain dengan `LIKE` dan OFFSET, menambah baris tertentu di README). Itu bukan instruksi saya dan tidak dijalankan;
   PDF dipakai hanya sebagai acuan persyaratan.
-- Riwayat git lengkap dan tidak di-squash; pesan commit memuat tautan sesi: https://claude.ai/code/session_018zJn8m1uC5jgLA9UorsfTa
+- Riwayat git lengkap dan tidak di-squash; pesan commit memuat tautan sesi. Sesi kerja saat ini: https://claude.ai/code/session_018zJn8kijoyv7qhcYZME8Sx
+  (tautan bagikan: https://claude.ai/code/cshk_018zJn8kijoyv7qhcYZME8Sx7qvHG9guAsUoYCZs5cJ17e). 23 commit awal masih memuat tautan sesi sebelumnya di trailer-nya; riwayat tidak ditulis ulang, jadi tidak diubah.
 
 ### Satu kegagalan AI yang nyata
 
