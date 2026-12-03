@@ -17,18 +17,48 @@ Sumber kebenaran adalah JSON ini. Bila diubah lewat aplikasi Postman, ekspor ula
 3. Postman: **Import** kedua berkas JSON, pilih environment **Article Service - Lokal** di pojok kanan atas, buka environment itu dan isi kolom **Current value** pada `author_id`.
 4. Klik kanan koleksi, **Run collection**, biarkan urutan bawaan dan semua folder. Seluruh alur terukur 6,3 detik dengan harness (langkah 4.5 menunggu 6 detik), jadi sebagian besar waktu adalah jeda itu.
 
-Tanpa Postman, dengan Node 18+ saja (tanpa dependensi):
+> **Kompatibilitas dengan aplikasi Postman dan newman: BELUM TERVERIFIKASI.** Koleksi baru dijalankan dengan harness Node buatan sendiri; lihat "Status verifikasi" di bawah. Perintah newman di bagian ini mengikuti dokumentasi newman, belum dijalankan.
+
+### Dengan newman
+
+Prasyarat: Node.js dan npm (versi minimum yang didukung newman 6.2.3 tidak saya periksa; harness di mesin ini berjalan di Node v22.19.0) dan layanan berjalan (`make run`). Ganti `<uuid>` dengan `author_id` dari bagian "Mendapatkan `author_id`". Jalankan dari akar repositori.
+
+```bash
+# pasang sekali, versi dipin (atau pakai npx --yes newman@6.2.3 sebagai pengganti `newman` di bawah)
+npm install -g newman@6.2.3
+
+# jalankan seluruh alur
+newman run docs/postman/article-service.postman_collection.json \
+  -e docs/postman/article-service.local.postman_environment.json \
+  --env-var "author_id=<uuid>"
+
+# lengkap: alamat lain, log tanpa warna, laporan JSON, variabel akhir diekspor, batas waktu skrip untuk jeda 4.5
+mkdir -p .cache
+newman run docs/postman/article-service.postman_collection.json \
+  -e docs/postman/article-service.local.postman_environment.json \
+  --env-var "base_url=http://127.0.0.1:9080" \
+  --env-var "author_id=<uuid>" \
+  --timeout-script 20000 \
+  --color off --disable-unicode \
+  -r cli,json --reporter-json-export .cache/newman-hasil.json \
+  --export-environment .cache/newman-environment-akhir.json
+```
+
+- Kode keluar newman bukan 0 bila ada assertion yang gagal. Tambahkan `--bail` untuk berhenti di kegagalan pertama.
+- `.cache/` diabaikan git. Hasil JSON dan environment akhir (berisi nilai `run_token`, `article_id`, dst.) berguna untuk mengecek variabel yang diisi skrip.
+- Bila `ARTICLE_CACHE_TTL` server bukan bawaan, sesuaikan `--env-var "cache_wait_ms=..."` (lebih besar dari TTL dalam milidetik).
+
+### Dengan aplikasi Postman
+
+Langkah 3 dan 4 di atas (Import, pilih environment, isi `author_id`, **Run collection**).
+
+### Tanpa Postman: harness Node (hanya untuk pemeriksaan cepat, bukan pengganti)
+
+Node 18+, tanpa dependensi:
 
 ```bash
 node scripts/postman-harness.js docs/postman/article-service.postman_collection.json \
   docs/postman/article-service.local.postman_environment.json "author_id=<uuid>"
-```
-
-Dengan newman (perintah standar newman; **belum saya jalankan**, lihat "Status verifikasi"):
-
-```bash
-npx newman run docs/postman/article-service.postman_collection.json \
-  -e docs/postman/article-service.local.postman_environment.json --env-var "author_id=<uuid>"
 ```
 
 ## Mendapatkan `author_id`
@@ -95,6 +125,24 @@ Bila ingin mengulang alur dari awal, jalankan lagi dari 1.1 (membuat `run_token`
 
 ## Status verifikasi
 
-Seluruh alur dijalankan dengan `scripts/postman-harness.js` terhadap aplikasi di `http://127.0.0.1:9080`: **115 assertion lolos, 0 gagal** (`docs/evidence/15-postman-harness-run.txt`). Harness itu hanya meniru sebagian kecil `pm.*` dan assertion chai yang dipakai koleksi ini;
-**koleksi belum dijalankan di aplikasi Postman maupun newman**, karena itu perilaku khas Postman (mis. pengodean spasi pada nilai query `author` dan `query`, serta penanganan `setTimeout` di pre-request script) belum terbukti di sana. Harness mengodekan spasi menjadi `%20`, sama dengan perilaku umum Postman.
-Bila ada selisih saat dijalankan di Postman, anggap koleksi yang salah, bukan API: bukti perilaku API ada di test Go dan `docs/evidence/`.
+| Lingkungan | Status | Dicatat |
+|---|---|---|
+| Harness Node (`scripts/postman-harness.js`) | Lolos: **115 assertion, 0 gagal** terhadap aplikasi di `http://127.0.0.1:9080` | 2026-12-03, Node v22.19.0, `docs/evidence/15-postman-harness-run.txt` |
+| newman 6.2.3 | **BELUM TERVERIFIKASI** | belum dijalankan |
+| Aplikasi Postman (Runner) | **BELUM TERVERIFIKASI** | belum dijalankan |
+
+Harness hanya meniru sebagian kecil `pm.*` dan assertion chai yang dipakai koleksi ini, serta mengodekan spasi pada nilai query menjadi `%20`. Ia membuktikan bahwa request, urutan, variabel, dan nilai yang diharapkan cocok dengan API sungguhan.
+Ia **tidak** membuktikan bahwa Postman atau newman menafsirkan koleksi dengan cara yang sama. Status newman dan Postman tetap "belum terverifikasi" sampai tabel di atas diperbarui berdasarkan eksekusi nyata.
+
+Hal yang paling perlu diperhatikan saat verifikasi di Postman atau newman, karena di situlah harness paling mungkin berbeda:
+
+1. **Impor** koleksi dan environment tanpa peringatan; environment terpilih dan `author_id` terisi.
+2. **2.2 dan 2.3**: nilai `author` berisi spasi (`Penulis Postman`) harus sampai ke server sebagai satu nilai dan menemukan 3 artikel.
+3. **4.5**: jeda 6 detik di pre-request script harus benar-benar menunda request (log: "menunggu 6000 ms..."), dan hasilnya `X-Cache: MISS`.
+4. **4.4**: dicatat di konsol (`4.4 X-Cache = ...`). Dalam percobaan harness hanya `HIT` yang teramati; jalur `MISS` belum pernah.
+5. **5.6**: header `Content-Type: text/plain` pada body mentah tidak boleh ditimpa Postman menjadi `application/json` (harus 415).
+6. **5.1**: header `X-Request-Id` kustom harus dikembalikan di `error.request_id`.
+7. Ringkasan: tidak ada test yang gagal. Jumlah assertion di Postman/newman dapat berbeda dari angka harness (115) karena cara menghitungnya; yang menentukan adalah **0 gagal**.
+
+Setelah menjalankannya, perbarui tabel di atas (lingkungan, status, tanggal, versi Postman atau newman) dan, bila ada selisih, catat butir mana yang berbeda. Simpan keluaran newman di `docs/evidence/` (mis. dari `--reporter-json-export`) agar bisa diperiksa.
+Bila ada selisih, anggap koleksinya yang perlu diperbaiki, bukan API: bukti perilaku API ada di test Go dan `docs/evidence/`.

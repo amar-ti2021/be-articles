@@ -1,3 +1,5 @@
+**Kompatibilitas Postman dan newman: BELUM TERVERIFIKASI** (baru dijalankan dengan harness Node; lihat README, bagian "Status verifikasi").
+
 Koleksi uji alur Article Service (`POST /articles`, `GET /articles`, `PATCH /articles/{id}`, `GET /healthz`). Dokumentasi lengkap: `docs/postman/README.md` di repositori.
 
 **Sebelum menjalankan**
