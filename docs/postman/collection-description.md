@@ -1,14 +1,15 @@
 **Kompatibilitas Postman dan newman: BELUM TERVERIFIKASI** (baru dijalankan dengan harness Node; lihat README, bagian "Status verifikasi").
 
-Koleksi uji alur Article Service (`POST /articles`, `GET /articles`, `PATCH /articles/{id}`, `GET /healthz`). Dokumentasi lengkap: `docs/postman/README.md` di repositori.
+Koleksi uji Article Service. Dokumentasi lengkap: `docs/postman/README.md` di repositori.
 
-**Sebelum menjalankan**
-1. Impor koleksi ini dan environment "Article Service - Lokal", lalu PILIH environment itu (pojok kanan atas).
-2. Jalankan layanan: `make run` (aplikasi di http://127.0.0.1:9080).
-3. `author_id` sudah terisi dengan author demo (`01900000-0000-7000-8000-00000000de30`, "Penulis Demo") yang dibuat migrasi `000002_demo_author` saat `make run`; tidak perlu mengambil uuid manual. Untuk memakai author lain, isi kolom Current value `author_id` dengan UUID author yang SUDAH ADA di database (tidak ada endpoint pembuatan author); caranya ada di README, bagian "Mendapatkan author_id".
+- **Folder A** (demo utama, hanya membaca): menjelajahi database benchmark `article_bench` (1.000.000 artikel) lewat `{{bench_url}}` (`make run-bench`, port 9082): tanpa filter, author besar, author long-tail, dan keyword.
+- **Folder B** (alur tulis): POST/PATCH, pencarian, pagination, cache, dan validasi pada database `article` lewat `{{base_url}}` (`make run`, port 9080). Menulis 3 artikel per eksekusi; jangan diarahkan ke `article_bench`.
 
-**Cara menjalankan**: Collection Runner, urutan bawaan, semua folder. Folder 4 punya satu langkah yang menunggu `cache_wait_ms` (6 detik) agar TTL cache 5 detik habis.
+**Sebelum menjalankan** (dari akar repositori)
+1. `make up`, lalu `make seed-bench` sekali (MENGHAPUS dan membuat ulang `article_bench`, lama; lewati bila data sudah ada; `make migrate-bench` bila `article_bench` dibuat sebelum migrasi 000002).
+2. `make run-bench` (API benchmark, port 9082) dan `make run` (API database `article`, port 9080).
+3. Impor koleksi dan environment "Article Service - Demo Assesor", lalu PILIH environment itu (pojok kanan atas). Semua variabel sudah terisi; `author_id` adalah author demo ("Penulis Demo", `01900000-0000-7000-8000-00000000de30`) yang dibuat migrasi `000002_demo_author` di kedua database. Untuk memakai author lain, ganti `author_id` (README, bagian "Mendapatkan author_id").
 
-**Variabel yang diisi skrip** (jangan diisi manual): `run_token`, `article_id`, `article_id_2`, `article_id_3`, `author_name`, `author_name_lower`, `judul_awal`, `created_at_awal`, `updated_at_awal`, `judul_diedit`, `updated_at_edit`, `next_cursor`. Setiap eksekusi dimulai di 1.1 dengan `run_token` baru, sehingga pemeriksaan tidak terganggu data lain di database.
+**Cara menjalankan**: Collection Runner, urutan bawaan (folder A lalu B). Folder B punya satu langkah yang menunggu `cache_wait_ms` (6 detik) agar TTL cache 5 detik habis. Jumlah item yang diharapkan di folder A (50, 100, 10, 0) berlaku untuk seed bawaan.
 
-Efek samping: tiap eksekusi menambah 3 artikel ke database `article`. Tidak ada yang dihapus.
+**Variabel yang diisi skrip** (jangan diisi manual): folder A: `bench_cursor`, `bench_last_created_at`, `bench_page_ids`; folder B: `run_token`, `article_id`, `article_id_2`, `article_id_3`, `author_name`, `author_name_lower`, `judul_awal`, `created_at_awal`, `updated_at_awal`, `judul_diedit`, `updated_at_edit`, `next_cursor`.

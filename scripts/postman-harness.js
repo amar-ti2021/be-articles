@@ -24,6 +24,7 @@ function expect(val) {
         case 'oneOf': chk(a[0].includes(val), 'oneOf ' + JSON.stringify(a[0])); break;
         case 'lengthOf': chk(val.length === a[0], 'panjang ' + a[0]); break;
         case 'above': chk(val > a[0], '> ' + a[0]); break;
+        case 'below': chk(val < a[0], '< ' + a[0]); break;
         default: throw new Error('assertion tidak didukung harness: ' + p);
       }
       return o;

@@ -1,0 +1,413 @@
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A0. Prasyarat / A0.1 Cek API benchmark
+   GET http://127.0.0.1:9082/healthz
+   -> 200
+      ok   status 200
+      ok   status ok
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A1. Daftar tanpa filter / A1.1 Halaman pertama (limit=20)
+   GET http://127.0.0.1:9082/articles?limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A1.1: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A1. Daftar tanpa filter / A1.2 Halaman kedua (cursor dari A1.1)
+   GET http://127.0.0.1:9082/articles?limit=20&cursor=djEuMTc5NjE2OTE5OTQyNjE4My4wMWEyMzQwNi1lZjQyLTc3OWMtODVlYy03NzAzNDhlODQ4Mzg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A1.2: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+      ok   halaman 2 melanjutkan halaman 1: lebih lama atau sama, tanpa id yang sama
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A1. Daftar tanpa filter / A1.3 Limit maksimum (50)
+   GET http://127.0.0.1:9082/articles?limit=50
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A1.3: 50 item
+      ok   jumlah item = 50
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A2. Author besar (Redaksi Nusantara, 300.000 artikel = 30%) / A2.1 Halaman pertama
+   GET http://127.0.0.1:9082/articles?author=Redaksi%20Nusantara&limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A2.1: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+      ok   semua item memiliki author.name = Redaksi Nusantara
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A2. Author besar (Redaksi Nusantara, 300.000 artikel = 30%) / A2.2 Halaman kedua
+   GET http://127.0.0.1:9082/articles?author=Redaksi%20Nusantara&limit=20&cursor=djEuMTc5NjE2NTY3MjgwOTA3Ni4wMWEyMzNkMS0xZjY5LTc5NzAtOGU0OC04MGYxZmZlZWQ5ZDU
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A2.2: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+      ok   semua item memiliki author.name = Redaksi Nusantara
+      ok   halaman 2 melanjutkan halaman 1: lebih lama atau sama, tanpa id yang sama
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A2. Author besar (Redaksi Nusantara, 300.000 artikel = 30%) / A2.3 Author besar + keyword umum
+   GET http://127.0.0.1:9082/articles?author=Redaksi%20Nusantara&query=xorvanik&limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A2.3: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+      ok   semua item memiliki author.name = Redaksi Nusantara
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A3. Author long-tail / A3.1 Probe 50 Artikel (tepat 50 artikel)
+   GET http://127.0.0.1:9082/articles?author=Probe%2050%20Artikel&limit=50
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A3.1: 50 item
+      ok   jumlah item = 50
+      ok   next_cursor null (halaman terakhir)
+      ok   semua item memiliki author.name = Probe 50 Artikel
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A3. Author long-tail / A3.2 Nama author tidak peka huruf besar/kecil dan spasi
+   GET http://127.0.0.1:9082/articles?author=probe%20%2050%20artikel&limit=50
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A3.2: 50 item
+      ok   jumlah item = 50
+      ok   next_cursor null (halaman terakhir)
+      ok   semua item memiliki author.name = Probe 50 Artikel
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A3. Author long-tail / A3.3 Probe 500 + keyword (halaman 1, limit=50)
+   GET http://127.0.0.1:9082/articles?author=Probe%20500%20Artikel&query=qbiratem&limit=50
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A3.3: 50 item
+      ok   jumlah item = 50
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+      ok   semua item memiliki author.name = Probe 500 Artikel
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A3. Author long-tail / A3.4 Probe 500 + keyword (halaman 2)
+   GET http://127.0.0.1:9082/articles?author=Probe%20500%20Artikel&query=qbiratem&limit=50&cursor=djEuMTc3NDMxMDczOTg0NDI4My4wMTlkMWQyOS00Zjg0LTc2MDctOTlhMy00MTk5ZWQxMGIwZTc
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A3.4: 50 item
+      ok   jumlah item = 50
+      ok   next_cursor null (halaman terakhir)
+      ok   semua item memiliki author.name = Probe 500 Artikel
+      ok   halaman 2 melanjutkan halaman 1: lebih lama atau sama, tanpa id yang sama
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A4. Keyword / A4.1 Kata umum (xorvanik, 10% artikel)
+   GET http://127.0.0.1:9082/articles?query=xorvanik&limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A4.1: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A4. Keyword / A4.2 Kata langka (xavimura, tepat 10 artikel)
+   GET http://127.0.0.1:9082/articles?query=xavimura&limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A4.2: 10 item
+      ok   jumlah item = 10
+      ok   next_cursor null (halaman terakhir)
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A4. Keyword / A4.3 Kata yang tidak ada (zxqvium)
+   GET http://127.0.0.1:9082/articles?query=zxqvium&limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A4.3: 0 item
+      ok   jumlah item = 0
+      ok   next_cursor null (halaman terakhir)
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A4. Keyword / A4.4 Dua kata, Indonesia dan Inggris (AND)
+   GET http://127.0.0.1:9082/articles?query=yang%20government&limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A4.4: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+
+A. Demo benchmark: jelajah dataset article_bench (1.000.000 artikel) / A4. Keyword / A4.5 Kata yang hanya ada di artikel lama (xorimax)
+   GET http://127.0.0.1:9082/articles?query=xorimax&limit=20
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   urutan terbaru dulu: created_at menurun, id menurun pada created_at sama
+      [log] A4.5: 20 item
+      ok   jumlah item = 20
+      ok   next_cursor berupa string buram (masih ada halaman berikutnya)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 0. Prasyarat / 0.1 Cek layanan dan variabel
+   GET http://127.0.0.1:9080/healthz
+   -> 200
+      ok   status 200
+      ok   status ok
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 1. Membuat artikel / 1.1 Buat artikel pertama
+   POST http://127.0.0.1:9080/articles
+   -> 201
+      ok   status 201
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+      ok   author.id = author_id environment
+      ok   created_at = updated_at pada artikel baru
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 1. Membuat artikel / 1.2 Buat artikel kedua (author sama)
+   POST http://127.0.0.1:9080/articles
+   -> 201
+      ok   status 201
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 1. Membuat artikel / 1.3 Buat artikel ketiga (bahasa campuran)
+   POST http://127.0.0.1:9080/articles
+   -> 201
+      ok   status 201
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 2. Daftar dan pencarian / 2.1 Cari run_token (tiga artikel, terbaru dulu)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 2. Daftar dan pencarian / 2.2 Filter author (nama persis)
+   GET http://127.0.0.1:9080/articles?author=Penulis%20Demo&query=pmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 2. Daftar dan pencarian / 2.3 Filter author tidak peka huruf besar/kecil
+   GET http://127.0.0.1:9080/articles?author=penulis%20demo&query=pmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 2. Daftar dan pencarian / 2.4 Kata Indonesia + run_token (AND)
+   GET http://127.0.0.1:9080/articles?query=pemerintah%20pmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 2. Daftar dan pencarian / 2.5 Kata Inggris + run_token (AND)
+   GET http://127.0.0.1:9080/articles?query=government%20pmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 2. Daftar dan pencarian / 2.6 Tanpa hasil
+   GET http://127.0.0.1:9080/articles?query=zxqviumpmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   items kosong dan bukan null
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 3. Pagination keyset / 3.1 Halaman 1 (limit=1)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq&limit=1
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   satu item: article_id_3
+      ok   next_cursor berupa string buram
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 3. Pagination keyset / 3.2 Halaman 2 (limit=1)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq&limit=1&cursor=djEuMTc5NjI1ODU1MTEwNzcyNS4wMWEyMzk1YS01NTQzLTc5M2UtOWM4Ni0zOGMzN2RiN2MyNWY
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   satu item: article_id_2
+      ok   next_cursor berupa string buram
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 3. Pagination keyset / 3.3 Halaman 3 (limit=1)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq&limit=1&cursor=djEuMTc5NjI1ODU1MTEwMTU1MS4wMWEyMzk1YS01NTNkLTc2MzEtOTcyMy1lNGJlYWY0NjMzM2E
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   satu item: article_id
+      ok   halaman terakhir: next_cursor null
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 4. Edit, pencarian, dan cache / 4.1 Panaskan cache daftar
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq
+   -> 200  X-Cache=HIT
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 4. Edit, pencarian, dan cache / 4.2 Edit artikel pertama (PATCH judul dan isi)
+   PATCH http://127.0.0.1:9080/articles/01a2395a-5530-750a-be06-3536026b505e
+   -> 200
+      ok   status 200
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+      ok   id sama
+      ok   created_at TIDAK berubah
+      ok   updated_at maju
+      ok   judul berubah
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 4. Edit, pencarian, dan cache / 4.3 Edit langsung terlihat di pencarian kata baru
+   GET http://127.0.0.1:9080/articles?query=revpmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 4. Edit, pencarian, dan cache / 4.4 Daftar yang sama SEGERA setelah edit (boleh basi)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq
+   -> 200  X-Cache=HIT
+      ok   status 200
+      ok   urutan tetap [3, 2, 1] dan created_at tidak berubah
+      ok   HIT: snapshot lama UTUH (judul lama dan updated_at lama, tidak campuran)
+      [log] 4.4 X-Cache = HIT
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 4. Edit, pencarian, dan cache / 4.5 Daftar setelah TTL lewat (menunggu cache_wait_ms)
+      [log] menunggu 6000 ms agar TTL cache habis...
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache = MISS (dimuat ulang dari database)
+      ok   judul baru, updated_at = hasil PATCH, created_at awal
+      ok   posisi dalam daftar tidak berubah
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 4. Edit, pencarian, dan cache / 4.6 Permintaan berikutnya dilayani cache
+   GET http://127.0.0.1:9080/articles?query=pmmx6tyoferzdq
+   -> 200  X-Cache=HIT
+      ok   status 200
+      ok   X-Cache = HIT
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.1 Judul kosong
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=title code=required
+      ok   X-Request-Id dari klien dikembalikan
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.2 Judul 256 karakter
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=title code=too_long
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.3 author_id tidak ada di database
+   POST http://127.0.0.1:9080/articles
+   -> 422
+      ok   status 422
+      ok   error.code = author_not_found
+      ok   request_id terisi
+      ok   details[0]: field=author_id code=not_found
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.4 author_id bukan UUID
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=author_id code=invalid_format
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.5 Field tidak dikenal
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=judul code=unknown_field
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.6 Content-Type bukan JSON
+   POST http://127.0.0.1:9080/articles
+   -> 415
+      ok   status 415
+      ok   error.code = unsupported_media_type
+      ok   request_id terisi
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.7 limit di atas 50
+   GET http://127.0.0.1:9080/articles?limit=51
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=limit code=out_of_range
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.8 limit 0
+   GET http://127.0.0.1:9080/articles?limit=0
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=limit code=out_of_range
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.9 cursor rusak
+   GET http://127.0.0.1:9080/articles?cursor=rusak
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=cursor code=invalid_cursor
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.10 Parameter query ganda
+   GET http://127.0.0.1:9080/articles?query=a&query=b
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=query code=duplicate
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.11 PATCH tanpa field
+   PATCH http://127.0.0.1:9080/articles/01a2395a-5530-750a-be06-3536026b505e
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0].code = required (tanpa field)
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.12 PATCH dengan null
+   PATCH http://127.0.0.1:9080/articles/01a2395a-5530-750a-be06-3536026b505e
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=title code=invalid_type
+
+B. Alur tulis dan cache (POST/PATCH, database article) / 5. Validasi dan galat / 5.13 PATCH artikel tidak ada
+   PATCH http://127.0.0.1:9080/articles/00000000-0000-7000-8000-000000000002
+   -> 404
+      ok   status 404
+      ok   error.code = article_not_found
+      ok   request_id terisi
+
+===== 202 assertion lolos, 0 gagal
