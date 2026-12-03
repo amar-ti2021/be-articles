@@ -29,6 +29,10 @@ scripts/go.sh build -o .cache/seed ./cmd/seed
 psql_ -d article -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
 ARTICLE_DSN="postgres://article:article@127.0.0.1:${PORT}/${DB}?sslmode=disable" scripts/go.sh run ./cmd/migrate
 
+# Migrasi 000002 menyisipkan satu author demo (id tetap) untuk koleksi Postman. Data bukti harus berisi tepat authors dari generator
+# (42.006 untuk N=1000000), jadi author demo dibuang di database bukti saja.
+psql_ -d "$DB" -c "DELETE FROM authors WHERE id = '01900000-0000-7000-8000-00000000de30'"
+
 .cache/seed -articles "$N" -seed "$SEED" -table manifest > .cache/manifest-$DB.json
 .cache/seed -articles "$N" -seed "$SEED" -table authors | psql_ -d "$DB" -c "COPY authors (id, name) FROM STDIN WITH (FORMAT csv)"
 

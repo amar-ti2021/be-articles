@@ -5,23 +5,22 @@ Berkas:
 | Berkas | Isi |
 |---|---|
 | `article-service.postman_collection.json` | Koleksi (Postman v2.1): 32 request dalam 6 folder, dengan skrip pre-request dan test |
-| `article-service.local.postman_environment.json` | Environment "Article Service - Lokal" (5 variabel awal) |
+| `article-service.local.postman_environment.json` | Environment "Article Service - Lokal" (5 variabel awal, `author_id` sudah terisi) |
 | `collection-description.md` | Teks yang sama dengan deskripsi di dalam koleksi (ringkasan prasyarat) |
 
 Sumber kebenaran adalah JSON ini. Bila diubah lewat aplikasi Postman, ekspor ulang ke berkas yang sama.
 
 ## Mulai cepat
 
-1. Jalankan layanan dari akar repositori: `make run` (db + migrasi + aplikasi di `http://127.0.0.1:9080`).
-2. Dapatkan `author_id` (bagian di bawah).
-3. Postman: **Import** kedua berkas JSON, pilih environment **Article Service - Lokal** di pojok kanan atas, buka environment itu dan isi kolom **Current value** pada `author_id`.
-4. Klik kanan koleksi, **Run collection**, biarkan urutan bawaan dan semua folder. Seluruh alur terukur 6,3 detik dengan harness (langkah 4.5 menunggu 6 detik), jadi sebagian besar waktu adalah jeda itu.
+1. Jalankan layanan dari akar repositori: `make run` (db, migrasi, dan aplikasi di `http://127.0.0.1:9080`). Migrasi `000002_demo_author` membuat author demo, sehingga **tidak ada uuid yang perlu diambil manual**.
+2. Postman: **Import** kedua berkas JSON dan pilih environment **Article Service - Lokal** di pojok kanan atas. `author_id` sudah terisi dengan author demo.
+3. Klik kanan koleksi, **Run collection**, biarkan urutan bawaan dan semua folder. Seluruh alur terukur 6,3 detik dengan harness (langkah 4.5 menunggu 6 detik), jadi sebagian besar waktu adalah jeda itu.
 
 > **Kompatibilitas dengan aplikasi Postman dan newman: BELUM TERVERIFIKASI.** Koleksi baru dijalankan dengan harness Node buatan sendiri; lihat "Status verifikasi" di bawah. Perintah newman di bagian ini mengikuti dokumentasi newman, belum dijalankan.
 
 ### Dengan newman
 
-Prasyarat: Node.js dan npm (versi minimum yang didukung newman 6.2.3 tidak saya periksa; harness di mesin ini berjalan di Node v22.19.0) dan layanan berjalan (`make run`). Ganti `<uuid>` dengan `author_id` dari bagian "Mendapatkan `author_id`". Jalankan dari akar repositori.
+Prasyarat: Node.js dan npm (versi minimum yang didukung newman 6.2.3 tidak saya periksa; harness di mesin ini berjalan di Node v22.19.0) dan layanan berjalan (`make run`). `author_id` sudah terisi di berkas environment (author demo), jadi `--env-var "author_id=..."` hanya perlu bila Anda memakai author lain. Jalankan dari akar repositori.
 
 ```bash
 # pasang sekali, versi dipin (atau pakai npx --yes newman@6.2.3 sebagai pengganti `newman` di bawah)
@@ -29,15 +28,14 @@ npm install -g newman@6.2.3
 
 # jalankan seluruh alur
 newman run docs/postman/article-service.postman_collection.json \
-  -e docs/postman/article-service.local.postman_environment.json \
-  --env-var "author_id=<uuid>"
+  -e docs/postman/article-service.local.postman_environment.json
 
 # lengkap: alamat lain, log tanpa warna, laporan JSON, variabel akhir diekspor, batas waktu skrip untuk jeda 4.5
 mkdir -p .cache
 newman run docs/postman/article-service.postman_collection.json \
   -e docs/postman/article-service.local.postman_environment.json \
   --env-var "base_url=http://127.0.0.1:9080" \
-  --env-var "author_id=<uuid>" \
+  --env-var "author_id=<uuid-lain-bila-perlu>" \
   --timeout-script 20000 \
   --color off --disable-unicode \
   -r cli,json --reporter-json-export .cache/newman-hasil.json \
@@ -50,7 +48,7 @@ newman run docs/postman/article-service.postman_collection.json \
 
 ### Dengan aplikasi Postman
 
-Langkah 3 dan 4 di atas (Import, pilih environment, isi `author_id`, **Run collection**).
+Langkah 2 dan 3 di atas (Import, pilih environment, **Run collection**).
 
 ### Tanpa Postman: harness Node (hanya untuk pemeriksaan cepat, bukan pengganti)
 
@@ -58,33 +56,52 @@ Node 18+, tanpa dependensi:
 
 ```bash
 node scripts/postman-harness.js docs/postman/article-service.postman_collection.json \
-  docs/postman/article-service.local.postman_environment.json "author_id=<uuid>"
+  docs/postman/article-service.local.postman_environment.json
 ```
 
 ## Mendapatkan `author_id`
 
-Tidak ada endpoint pembuatan author (keputusan di `docs/decisions.md`), jadi `author_id` harus berupa UUID author yang **sudah ada** di database `article`. Dari akar repositori, setelah `make run` atau `make up`:
+Tidak ada endpoint pembuatan author (keputusan di `docs/decisions.md`), jadi `author_id` harus berupa UUID author yang sudah ada di database `article`. Nilai awalnya sudah terisi:
+
+| | |
+|---|---|
+| Nilai awal | `01900000-0000-7000-8000-00000000de30` (nama "Penulis Demo") |
+| Sumber | migrasi `internal/article/postgres/migrations/000002_demo_author.up.sql`, diterapkan otomatis oleh `make run` (service `migrate`) atau `make migrate` |
+| Dijaga | `TestPostmanEnvironmentUsesDemoAuthor` gagal bila id di environment berbeda dari id di migrasi, atau sama dengan `unknown_author_id` |
+
+Memeriksa bahwa author demo ada (dari akar repositori):
 
 ```bash
-# membuat satu author khusus untuk koleksi ini dan mencetak id-nya
-docker compose exec -T db psql -U article -d article -XAtq \
-  -c "INSERT INTO authors (id,name) VALUES (gen_random_uuid(),'Penulis Postman') RETURNING id"
+docker compose exec -T db psql -U article -d article -XAtq -F ' | ' \
+  -c "SELECT id, name FROM authors WHERE id = '01900000-0000-7000-8000-00000000de30'"
+# 01900000-0000-7000-8000-00000000de30 | Penulis Demo
+```
 
-# atau memakai author yang sudah ada (tiap `make smoke` juga membuat beberapa)
+Bila baris itu tidak muncul, migrasi belum diterapkan pada database tersebut (mis. database dibuat sebelum 000002 ada): jalankan `make migrate` (atau `make run`).
+Bila `author_id` dikosongkan atau bukan UUID, request 0.1, 1.1, 1.2, dan 1.3 berhenti dengan pesan yang menunjuk bagian ini.
+
+Memakai author lain (opsional): isi `author_id` di environment dengan id hasil perintah berikut.
+
+```bash
+# membuat author baru dan mencetak id-nya
+docker compose exec -T db psql -U article -d article -XAtq \
+  -c "INSERT INTO authors (id,name) VALUES (gen_random_uuid(),'Penulis Lain') RETURNING id"
+
+# atau memilih yang sudah ada (tiap `make smoke` juga membuat beberapa)
 docker compose exec -T db psql -U article -d article -XAtq -F ' | ' \
   -c "SELECT id, name FROM authors ORDER BY name LIMIT 20"
 ```
 
-Keluarannya (mis. `fa85c1c1-5572-416d-b4e8-27148a5372e6`) ditempel ke `author_id`. Database `article_bench` (data bukti query plan) bukan database yang dilayani aplikasi di port 9080, jadi author dari sana tidak berlaku.
-Bila `author_id` kosong atau bukan UUID, request 0.1, 1.1, 1.2, dan 1.3 berhenti dengan pesan yang menunjuk bagian ini.
+Database `article_bench` (data bukti query plan) bukan database yang dilayani aplikasi di port 9080, jadi author dari sana tidak berlaku.
+**Peringatan:** migrasi 000002 menaruh satu baris data demo di setiap database yang dimigrasi, termasuk produksi. Hapus migrasinya (atau jangan menjalankannya) bila itu tidak diinginkan. `scripts/seed-bench.sh` membuang author demo dari database bukti, supaya jumlah author tetap sama dengan generator.
 
 ## Variabel environment (diisi sekali)
 
 | Variabel | Nilai awal | Arti dan cara mendapatkannya |
 |---|---|---|
 | `base_url` | `http://127.0.0.1:9080` | Alamat layanan. Port host dari `APP_HOST_PORT` di `docker-compose.yml` (bawaan 9080). Ubah bila Compose dijalankan dengan port lain. |
-| `author_id` | *(kosong, wajib diisi)* | UUID author yang sudah ada; lihat bagian di atas. |
-| `unknown_author_id` | `00000000-0000-7000-8000-000000000001` | UUID valid yang tidak ada di database; dipakai di 5.3 (harus 422). Ubah hanya bila Anda sengaja membuat author dengan id itu. |
+| `author_id` | `01900000-0000-7000-8000-00000000de30` | Author demo dari migrasi 000002 ("Penulis Demo"); lihat "Mendapatkan `author_id`". Ganti hanya bila ingin memakai author lain. |
+| `unknown_author_id` | `00000000-0000-7000-8000-000000000001` | UUID valid yang tidak ada di database (berbeda dari author demo); dipakai di 5.3 (harus 422). Ubah hanya bila Anda sengaja membuat author dengan id itu. |
 | `unknown_article_id` | `00000000-0000-7000-8000-000000000002` | UUID valid yang tidak ada sebagai artikel; dipakai di 5.13 (harus 404). |
 | `cache_wait_ms` | `6000` | Jeda di 4.5 agar cache daftar kedaluwarsa. Harus lebih besar dari TTL server: bawaan `ARTICLE_CACHE_TTL` 5 detik. Naikkan bila TTL server diubah. |
 
@@ -127,7 +144,7 @@ Bila ingin mengulang alur dari awal, jalankan lagi dari 1.1 (membuat `run_token`
 
 | Lingkungan | Status | Dicatat |
 |---|---|---|
-| Harness Node (`scripts/postman-harness.js`) | Lolos: **115 assertion, 0 gagal** terhadap aplikasi di `http://127.0.0.1:9080` | 2026-12-03, Node v22.19.0, `docs/evidence/15-postman-harness-run.txt` |
+| Harness Node (`scripts/postman-harness.js`) | Lolos: **115 assertion, 0 gagal** terhadap aplikasi di `http://127.0.0.1:9080`; run terakhir memakai environment apa adanya (author demo) setelah `make run` | 2026-12-03, Node v22.19.0, `docs/evidence/16-postman-demo-author-run.txt` (sebelumnya `15-...`, dengan author yang dibuat manual) |
 | newman 6.2.3 | **BELUM TERVERIFIKASI** | belum dijalankan |
 | Aplikasi Postman (Runner) | **BELUM TERVERIFIKASI** | belum dijalankan |
 
@@ -136,7 +153,7 @@ Ia **tidak** membuktikan bahwa Postman atau newman menafsirkan koleksi dengan ca
 
 Hal yang paling perlu diperhatikan saat verifikasi di Postman atau newman, karena di situlah harness paling mungkin berbeda:
 
-1. **Impor** koleksi dan environment tanpa peringatan; environment terpilih dan `author_id` terisi.
+1. **Impor** koleksi dan environment tanpa peringatan; environment terpilih dan `author_id` sudah terisi (author demo). Pastikan `make run` sudah dijalankan sehingga migrasi 000002 diterapkan.
 2. **2.2 dan 2.3**: nilai `author` berisi spasi (`Penulis Postman`) harus sampai ke server sebagai satu nilai dan menemukan 3 artikel.
 3. **4.5**: jeda 6 detik di pre-request script harus benar-benar menunda request (log: "menunggu 6000 ms..."), dan hasilnya `X-Cache: MISS`.
 4. **4.4**: dicatat di konsol (`4.4 X-Cache = ...`). Dalam percobaan harness hanya `HIT` yang teramati; jalur `MISS` belum pernah.

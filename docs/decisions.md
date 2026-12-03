@@ -150,6 +150,16 @@ Catatan:
 - Konsekuensi: entri di atas 1 MiB tidak disimpan. Dengan 50 item per halaman, halaman yang rata-rata body-nya di atas
   sekitar 20 KB tidak ter-cache. Efektivitas cache bergantung pada ukuran body yang nyata; diverifikasi dengan seed.
 
+## Author demo (migrasi 000002)
+
+| Hal | Keputusan | Alasan / bukti |
+|---|---|---|
+| Migrasi | `000002_demo_author` menyisipkan satu author "Penulis Demo" dengan id tetap `01900000-0000-7000-8000-00000000de30` (`ON CONFLICT DO NOTHING`); migrasi `000001` tidak diubah | Koleksi Postman langsung bisa dijalankan setelah `make run` tanpa mengambil uuid manual. Id berbeda dari `unknown_author_id` Postman (`0000...0001`). |
+| Turun | Menghapus author demo hanya bila belum punya artikel; bila sudah punya, dibiarkan | Menghapus langsung gagal karena FK dan memblokir `migrate down` pada database yang sudah dipakai Postman. Diuji dengan mutasi. |
+| Konsekuensi | Satu baris data demo di database mana pun yang dimigrasi, termasuk produksi | Diterima atas permintaan; ditulis di `docs/postman/README.md`. |
+| Database bukti | `scripts/seed-bench.sh` menghapus author demo setelah migrasi, sebelum memuat data | Jumlah author tetap sama dengan generator (42.006 untuk N=1.000.000). Diverifikasi pada database kecil (216 = 216); `article_bench` yang sudah ada tidak disentuh dan memang tidak pernah memuat author itu. |
+| Konsistensi | `TestPostmanEnvironmentUsesDemoAuthor` membandingkan id di migrasi dengan environment Postman; `TestDemoAuthorMigration` menguji naik, turun, dan naik ulang | Mencegah id di dua tempat berselisih. |
+
 ## Keputusan toolchain dan lingkungan (langkah 1)
 
 | Hal | Keputusan | Alasan / bukti |
@@ -287,4 +297,6 @@ keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs
 | `docs/evidence/12-*` | Pengungkit sisi database (`random_page_cost=1.1`), jendela gabungan, HTTP dengan DSN (bagian 5) |
 | `docs/evidence/13-final-test-integration.log` | `make test-integration` penuh sebelum README: 0 gagal, 0 skip |
 | `docs/evidence/14-*` | Perbaikan `make test` tanpa DSN: log tanpa DSN, `make test-integration` ulang, dan uji mutasi penjaga pemeriksaan jalur |
+| `docs/evidence/17-test-integration-demo-author.log` | `make test-integration` penuh setelah migrasi 000002: 375 lolos, 0 gagal, 0 skip |
+| `docs/evidence/16-postman-demo-author-run.txt` | Koleksi Postman dengan environment apa adanya (author demo dari migrasi 000002) setelah `make run`: 115 assertion lolos (harness Node) |
 | `docs/evidence/15-postman-harness-run.txt` | Alur koleksi Postman dijalankan dengan `scripts/postman-harness.js`: 115 assertion lolos (bukan newman/Postman; lihat `docs/postman/README.md`) |

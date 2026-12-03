@@ -5,9 +5,7 @@ Koleksi uji alur Article Service (`POST /articles`, `GET /articles`, `PATCH /art
 **Sebelum menjalankan**
 1. Impor koleksi ini dan environment "Article Service - Lokal", lalu PILIH environment itu (pojok kanan atas).
 2. Jalankan layanan: `make run` (aplikasi di http://127.0.0.1:9080).
-3. Isi variabel environment `author_id` (kolom Current value) dengan UUID author yang SUDAH ADA di database. Tidak ada endpoint pembuatan author. Cara mendapatkannya:
-   `docker compose exec -T db psql -U article -d article -XAtq -c "INSERT INTO authors (id,name) VALUES (gen_random_uuid(),'Penulis Postman') RETURNING id"`
-   atau pakai author yang sudah ada: `... -c "SELECT id, name FROM authors ORDER BY name LIMIT 20"`.
+3. `author_id` sudah terisi dengan author demo (`01900000-0000-7000-8000-00000000de30`, "Penulis Demo") yang dibuat migrasi `000002_demo_author` saat `make run`; tidak perlu mengambil uuid manual. Untuk memakai author lain, isi kolom Current value `author_id` dengan UUID author yang SUDAH ADA di database (tidak ada endpoint pembuatan author); caranya ada di README, bagian "Mendapatkan author_id".
 
 **Cara menjalankan**: Collection Runner, urutan bawaan, semua folder. Folder 4 punya satu langkah yang menunggu `cache_wait_ms` (6 detik) agar TTL cache 5 detik habis.
 

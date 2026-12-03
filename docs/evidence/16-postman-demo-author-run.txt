@@ -1,0 +1,248 @@
+# node scripts/postman-harness.js (bukan newman/Postman) SETELAH make run; environment APA ADANYA, tanpa menimpa author_id (nilai awal = author demo dari migrasi 000002)
+
+0. Prasyarat / 0.1 Cek layanan dan variabel
+   GET http://127.0.0.1:9080/healthz
+   -> 200
+      ok   status 200
+      ok   status ok
+
+1. Membuat artikel / 1.1 Buat artikel pertama
+   POST http://127.0.0.1:9080/articles
+   -> 201
+      ok   status 201
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+      ok   author.id = author_id environment
+      ok   created_at = updated_at pada artikel baru
+
+1. Membuat artikel / 1.2 Buat artikel kedua (author sama)
+   POST http://127.0.0.1:9080/articles
+   -> 201
+      ok   status 201
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+
+1. Membuat artikel / 1.3 Buat artikel ketiga (bahasa campuran)
+   POST http://127.0.0.1:9080/articles
+   -> 201
+      ok   status 201
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+
+2. Daftar dan pencarian / 2.1 Cari run_token (tiga artikel, terbaru dulu)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+2. Daftar dan pencarian / 2.2 Filter author (nama persis)
+   GET http://127.0.0.1:9080/articles?author=Penulis%20Demo&query=pmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+2. Daftar dan pencarian / 2.3 Filter author tidak peka huruf besar/kecil
+   GET http://127.0.0.1:9080/articles?author=penulis%20demo&query=pmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+2. Daftar dan pencarian / 2.4 Kata Indonesia + run_token (AND)
+   GET http://127.0.0.1:9080/articles?query=pemerintah%20pmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+2. Daftar dan pencarian / 2.5 Kata Inggris + run_token (AND)
+   GET http://127.0.0.1:9080/articles?query=government%20pmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+2. Daftar dan pencarian / 2.6 Tanpa hasil
+   GET http://127.0.0.1:9080/articles?query=zxqviumpmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   items kosong dan bukan null
+
+3. Pagination keyset / 3.1 Halaman 1 (limit=1)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg&limit=1
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   satu item: article_id_3
+      ok   next_cursor berupa string buram
+
+3. Pagination keyset / 3.2 Halaman 2 (limit=1)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg&limit=1&cursor=djEuMTc5NjI1NzUyNTkxMzc2Ny4wMWEyMzk0YS1iMDk5LTc5YTEtODg0OC01MjFkZGEzNDMwM2Q
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   satu item: article_id_2
+      ok   next_cursor berupa string buram
+
+3. Pagination keyset / 3.3 Halaman 3 (limit=1)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg&limit=1&cursor=djEuMTc5NjI1NzUyNTkwNDM5NC4wMWEyMzk0YS1iMDkwLTczYmEtOGJlZC0xNTAzODMzMDVlOTE
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   satu item: article_id
+      ok   halaman terakhir: next_cursor null
+
+4. Edit, pencarian, dan cache / 4.1 Panaskan cache daftar
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg
+   -> 200  X-Cache=HIT
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+4. Edit, pencarian, dan cache / 4.2 Edit artikel pertama (PATCH judul dan isi)
+   PATCH http://127.0.0.1:9080/articles/01a2394a-b077-7a43-b504-226637dd0026
+   -> 200
+      ok   status 200
+      ok   bentuk artikel: id, author{id,name}, title, body, created_at, updated_at
+      ok   id sama
+      ok   created_at TIDAK berubah
+      ok   updated_at maju
+      ok   judul berubah
+
+4. Edit, pencarian, dan cache / 4.3 Edit langsung terlihat di pencarian kata baru
+   GET http://127.0.0.1:9080/articles?query=revpmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache bernilai MISS, HIT, atau SHARED
+      ok   id hasil = [article_id] (urutan terbaru dulu)
+      ok   next_cursor null (halaman terakhir)
+
+4. Edit, pencarian, dan cache / 4.4 Daftar yang sama SEGERA setelah edit (boleh basi)
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg
+   -> 200  X-Cache=HIT
+      ok   status 200
+      ok   urutan tetap [3, 2, 1] dan created_at tidak berubah
+      ok   HIT: snapshot lama UTUH (judul lama dan updated_at lama, tidak campuran)
+      [log] 4.4 X-Cache = HIT
+
+4. Edit, pencarian, dan cache / 4.5 Daftar setelah TTL lewat (menunggu cache_wait_ms)
+      [log] menunggu 6000 ms agar TTL cache habis...
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg
+   -> 200  X-Cache=MISS
+      ok   status 200
+      ok   X-Cache = MISS (dimuat ulang dari database)
+      ok   judul baru, updated_at = hasil PATCH, created_at awal
+      ok   posisi dalam daftar tidak berubah
+
+4. Edit, pencarian, dan cache / 4.6 Permintaan berikutnya dilayani cache
+   GET http://127.0.0.1:9080/articles?query=pmmx6tcpdd29sg
+   -> 200  X-Cache=HIT
+      ok   status 200
+      ok   X-Cache = HIT
+
+5. Validasi dan galat / 5.1 Judul kosong
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=title code=required
+      ok   X-Request-Id dari klien dikembalikan
+
+5. Validasi dan galat / 5.2 Judul 256 karakter
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=title code=too_long
+
+5. Validasi dan galat / 5.3 author_id tidak ada di database
+   POST http://127.0.0.1:9080/articles
+   -> 422
+      ok   status 422
+      ok   error.code = author_not_found
+      ok   request_id terisi
+      ok   details[0]: field=author_id code=not_found
+
+5. Validasi dan galat / 5.4 author_id bukan UUID
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=author_id code=invalid_format
+
+5. Validasi dan galat / 5.5 Field tidak dikenal
+   POST http://127.0.0.1:9080/articles
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=judul code=unknown_field
+
+5. Validasi dan galat / 5.6 Content-Type bukan JSON
+   POST http://127.0.0.1:9080/articles
+   -> 415
+      ok   status 415
+      ok   error.code = unsupported_media_type
+      ok   request_id terisi
+
+5. Validasi dan galat / 5.7 limit di atas 50
+   GET http://127.0.0.1:9080/articles?limit=51
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=limit code=out_of_range
+
+5. Validasi dan galat / 5.8 limit 0
+   GET http://127.0.0.1:9080/articles?limit=0
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=limit code=out_of_range
+
+5. Validasi dan galat / 5.9 cursor rusak
+   GET http://127.0.0.1:9080/articles?cursor=rusak
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=cursor code=invalid_cursor
+
+5. Validasi dan galat / 5.10 Parameter query ganda
+   GET http://127.0.0.1:9080/articles?query=a&query=b
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=query code=duplicate
+
+5. Validasi dan galat / 5.11 PATCH tanpa field
+   PATCH http://127.0.0.1:9080/articles/01a2394a-b077-7a43-b504-226637dd0026
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0].code = required (tanpa field)
+
+5. Validasi dan galat / 5.12 PATCH dengan null
+   PATCH http://127.0.0.1:9080/articles/01a2394a-b077-7a43-b504-226637dd0026
+   -> 400
+      ok   status 400
+      ok   error.code = validation_failed
+      ok   request_id terisi
+      ok   details[0]: field=title code=invalid_type
+
+5. Validasi dan galat / 5.13 PATCH artikel tidak ada
+   PATCH http://127.0.0.1:9080/articles/00000000-0000-7000-8000-000000000002
+   -> 404
+      ok   status 404
+      ok   error.code = article_not_found
+      ok   request_id terisi
+
+===== 115 assertion lolos, 0 gagal

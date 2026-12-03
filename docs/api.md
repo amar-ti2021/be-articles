@@ -63,6 +63,6 @@ Lihat `docs/decisions.md` ("Karakter vs byte") dan `docs/search-limits.md` untuk
 
 ## Yang sengaja belum ada
 
-- Tidak ada endpoint pembuatan author (`POST /authors`); author dibuat langsung di database.
+- Tidak ada endpoint pembuatan author (`POST /authors`); author dibuat langsung di database. Satu-satunya yang ada sejak awal adalah author demo "Penulis Demo" (id `01900000-0000-7000-8000-00000000de30`) dari migrasi `000002_demo_author`, untuk koleksi Postman.
 - Tidak ada `GET /articles/{id}`, `DELETE`, autentikasi, atau pembatasan laju.
 - `Location` tidak dikirim pada `201` karena belum ada endpoint untuk satu artikel.
