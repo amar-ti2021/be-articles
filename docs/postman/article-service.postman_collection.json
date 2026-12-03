@@ -1,0 +1,1476 @@
+{
+  "info": {
+    "_postman_id": "3d1c8f0e-6b0a-4a76-9d5e-5a1f7f3a0c11",
+    "name": "Article Service",
+    "description": "Koleksi uji alur Article Service (`POST /articles`, `GET /articles`, `PATCH /articles/{id}`, `GET /healthz`). Dokumentasi lengkap: `docs/postman/README.md` di repositori.\n\n**Sebelum menjalankan**\n1. Impor koleksi ini dan environment \"Article Service - Lokal\", lalu PILIH environment itu (pojok kanan atas).\n2. Jalankan layanan: `make run` (aplikasi di http://127.0.0.1:9080).\n3. Isi variabel environment `author_id` (kolom Current value) dengan UUID author yang SUDAH ADA di database. Tidak ada endpoint pembuatan author. Cara mendapatkannya:\n   `docker compose exec -T db psql -U article -d article -XAtq -c \"INSERT INTO authors (id,name) VALUES (gen_random_uuid(),'Penulis Postman') RETURNING id\"`\n   atau pakai author yang sudah ada: `... -c \"SELECT id, name FROM authors ORDER BY name LIMIT 20\"`.\n\n**Cara menjalankan**: Collection Runner, urutan bawaan, semua folder. Folder 4 punya satu langkah yang menunggu `cache_wait_ms` (6 detik) agar TTL cache 5 detik habis.\n\n**Variabel yang diisi skrip** (jangan diisi manual): `run_token`, `article_id`, `article_id_2`, `article_id_3`, `author_name`, `author_name_lower`, `judul_awal`, `created_at_awal`, `updated_at_awal`, `judul_diedit`, `updated_at_edit`, `next_cursor`. Setiap eksekusi dimulai di 1.1 dengan `run_token` baru, sehingga pemeriksaan tidak terganggu data lain di database.\n\nEfek samping: tiap eksekusi menambah 3 artikel ke database `article`. Tidak ada yang dihapus.\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Prasyarat",
+      "item": [
+        {
+          "name": "0.1 Cek layanan dan variabel",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "const aid = pm.environment.get('author_id');",
+                  "if (!pm.environment.name) { throw new Error('Pilih environment \"Article Service - Lokal\" (pojok kanan atas) sebelum menjalankan koleksi.'); }",
+                  "if (!aid || !uuidRe.test(aid)) { throw new Error('author_id belum diisi atau bukan UUID. Cara mendapatkannya: docs/postman/README.md, bagian \"Mendapatkan author_id\".'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('status ok', function () { pm.expect(pm.response.json().status).to.eql('ok'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/healthz",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "healthz"
+              ]
+            },
+            "description": "GET /healthz. Gagal dengan pesan jelas bila environment belum dipilih atau author_id belum diisi. 503 berarti database tidak terjangkau."
+          }
+        }
+      ],
+      "description": "Memastikan layanan hidup dan author_id valid sebelum alur dimulai."
+    },
+    {
+      "name": "1. Membuat artikel",
+      "item": [
+        {
+          "name": "1.1 Buat artikel pertama",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "const aid = pm.environment.get('author_id');",
+                  "if (!pm.environment.name) { throw new Error('Pilih environment \"Article Service - Lokal\" (pojok kanan atas) sebelum menjalankan koleksi.'); }",
+                  "if (!aid || !uuidRe.test(aid)) { throw new Error('author_id belum diisi atau bukan UUID. Cara mendapatkannya: docs/postman/README.md, bagian \"Mendapatkan author_id\".'); }",
+                  "pm.environment.set('run_token', 'pm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "const a = pm.response.json();",
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "pm.test('bentuk artikel: id, author{id,name}, title, body, created_at, updated_at', function () {",
+                  "  pm.expect(a.id).to.match(uuidRe); pm.expect(a.author.id).to.match(uuidRe); pm.expect(a.author.name).to.be.a('string');",
+                  "  pm.expect(a.title).to.be.a('string'); pm.expect(a.body).to.be.a('string');",
+                  "  pm.expect(Date.parse(a.created_at)).to.not.be.NaN; pm.expect(Date.parse(a.updated_at)).to.not.be.NaN;",
+                  "});",
+                  "pm.test('author.id = author_id environment', function () { pm.expect(a.author.id.toLowerCase()).to.eql(pm.environment.get('author_id').toLowerCase()); });",
+                  "pm.test('created_at = updated_at pada artikel baru', function () { pm.expect(a.created_at).to.eql(a.updated_at); });",
+                  "pm.environment.set('article_id', a.id);",
+                  "pm.environment.set('author_name', a.author.name);",
+                  "pm.environment.set('author_name_lower', a.author.name.toLowerCase());",
+                  "pm.environment.set('judul_awal', a.title);",
+                  "pm.environment.set('created_at_awal', a.created_at);",
+                  "pm.environment.set('updated_at_awal', a.updated_at);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"{{author_id}}\",\n  \"title\": \"Laporan Postman {{run_token}}\",\n  \"body\": \"Pemerintah membahas pajak penghasilan. Kode uji {{run_token}}.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Membuat run_token baru (satu kata unik per eksekusi) lalu artikel pertama. Menyimpan article_id, author_name, created_at_awal, dan updated_at_awal. author_id harus sudah ada di database (tidak ada endpoint pembuatan author)."
+          }
+        },
+        {
+          "name": "1.2 Buat artikel kedua (author sama)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "const aid = pm.environment.get('author_id');",
+                  "if (!pm.environment.name) { throw new Error('Pilih environment \"Article Service - Lokal\" (pojok kanan atas) sebelum menjalankan koleksi.'); }",
+                  "if (!aid || !uuidRe.test(aid)) { throw new Error('author_id belum diisi atau bukan UUID. Cara mendapatkannya: docs/postman/README.md, bagian \"Mendapatkan author_id\".'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "const a = pm.response.json();",
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "pm.test('bentuk artikel: id, author{id,name}, title, body, created_at, updated_at', function () {",
+                  "  pm.expect(a.id).to.match(uuidRe); pm.expect(a.author.id).to.match(uuidRe); pm.expect(a.author.name).to.be.a('string');",
+                  "  pm.expect(a.title).to.be.a('string'); pm.expect(a.body).to.be.a('string');",
+                  "  pm.expect(Date.parse(a.created_at)).to.not.be.NaN; pm.expect(Date.parse(a.updated_at)).to.not.be.NaN;",
+                  "});",
+                  "pm.environment.set('article_id_2', a.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"{{author_id}}\",\n  \"title\": \"Kedua {{run_token}}\",\n  \"body\": \"Artikel kedua untuk menguji urutan terbaru dulu. {{run_token}}.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.3 Buat artikel ketiga (bahasa campuran)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "const aid = pm.environment.get('author_id');",
+                  "if (!pm.environment.name) { throw new Error('Pilih environment \"Article Service - Lokal\" (pojok kanan atas) sebelum menjalankan koleksi.'); }",
+                  "if (!aid || !uuidRe.test(aid)) { throw new Error('author_id belum diisi atau bukan UUID. Cara mendapatkannya: docs/postman/README.md, bagian \"Mendapatkan author_id\".'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', function () { pm.response.to.have.status(201); });",
+                  "const a = pm.response.json();",
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "pm.test('bentuk artikel: id, author{id,name}, title, body, created_at, updated_at', function () {",
+                  "  pm.expect(a.id).to.match(uuidRe); pm.expect(a.author.id).to.match(uuidRe); pm.expect(a.author.name).to.be.a('string');",
+                  "  pm.expect(a.title).to.be.a('string'); pm.expect(a.body).to.be.a('string');",
+                  "  pm.expect(Date.parse(a.created_at)).to.not.be.NaN; pm.expect(Date.parse(a.updated_at)).to.not.be.NaN;",
+                  "});",
+                  "pm.environment.set('article_id_3', a.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"{{author_id}}\",\n  \"title\": \"Government policy {{run_token}}\",\n  \"body\": \"Kebijakan pemerintah tentang pajak. The government explains the tax policy. {{run_token}}.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Judul Inggris, isi campuran Indonesia dan Inggris, untuk uji pencarian bahasa campuran."
+          }
+        }
+      ],
+      "description": "Tiga artikel dengan satu kata unik (run_token) sehingga seluruh pemeriksaan berikutnya deterministik walau database sudah berisi data lain."
+    },
+    {
+      "name": "2. Daftar dan pencarian",
+      "item": [
+        {
+          "name": "2.1 Cari run_token (tiga artikel, terbaru dulu)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('X-Cache bernilai MISS, HIT, atau SHARED', function () { pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT', 'SHARED']); });",
+                  "pm.test('id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3'), pm.environment.get('article_id_2'), pm.environment.get('article_id')]); });",
+                  "pm.test('next_cursor null (halaman terakhir)', function () { pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                }
+              ]
+            },
+            "description": "Urutan created_at DESC: artikel ketiga, kedua, pertama. Kunci cache ini dipakai lagi di folder 4."
+          }
+        },
+        {
+          "name": "2.2 Filter author (nama persis)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('X-Cache bernilai MISS, HIT, atau SHARED', function () { pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT', 'SHARED']); });",
+                  "pm.test('id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3'), pm.environment.get('article_id_2'), pm.environment.get('article_id')]); });",
+                  "pm.test('next_cursor null (halaman terakhir)', function () { pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?author={{author_name}}&query={{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "author",
+                  "value": "{{author_name}}"
+                },
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2.3 Filter author tidak peka huruf besar/kecil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('X-Cache bernilai MISS, HIT, atau SHARED', function () { pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT', 'SHARED']); });",
+                  "pm.test('id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3'), pm.environment.get('article_id_2'), pm.environment.get('article_id')]); });",
+                  "pm.test('next_cursor null (halaman terakhir)', function () { pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?author={{author_name_lower}}&query={{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "author",
+                  "value": "{{author_name_lower}}"
+                },
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                }
+              ]
+            },
+            "description": "author_name_lower = nama dari respons 1.1 dalam huruf kecil."
+          }
+        },
+        {
+          "name": "2.4 Kata Indonesia + run_token (AND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('X-Cache bernilai MISS, HIT, atau SHARED', function () { pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT', 'SHARED']); });",
+                  "pm.test('id hasil = [article_id_3, article_id] (urutan terbaru dulu)', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3'), pm.environment.get('article_id')]); });",
+                  "pm.test('next_cursor null (halaman terakhir)', function () { pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query=pemerintah {{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "pemerintah {{run_token}}"
+                }
+              ]
+            },
+            "description": "Artikel pertama dan ketiga memuat 'pemerintah'; yang kedua tidak."
+          }
+        },
+        {
+          "name": "2.5 Kata Inggris + run_token (AND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('X-Cache bernilai MISS, HIT, atau SHARED', function () { pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT', 'SHARED']); });",
+                  "pm.test('id hasil = [article_id_3] (urutan terbaru dulu)', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3')]); });",
+                  "pm.test('next_cursor null (halaman terakhir)', function () { pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query=government {{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "government {{run_token}}"
+                }
+              ]
+            },
+            "description": "Hanya artikel ketiga memuat 'government'."
+          }
+        },
+        {
+          "name": "2.6 Tanpa hasil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('items kosong dan bukan null', function () { pm.expect(body.items).to.eql([]); pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query=zxqvium{{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "zxqvium{{run_token}}"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Pencarian judul+isi dengan semua kata harus cocok (AND), tiap kata boleh Indonesia atau Inggris."
+    },
+    {
+      "name": "3. Pagination keyset",
+      "item": [
+        {
+          "name": "3.1 Halaman 1 (limit=1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('satu item: article_id_3', function () { pm.expect(body.items).to.have.lengthOf(1); pm.expect(body.items[0].id).to.eql(pm.environment.get('article_id_3')); });",
+                  "pm.test('next_cursor berupa string buram', function () { pm.expect(body.next_cursor).to.be.a('string').and.not.empty; });",
+                  "pm.environment.set('next_cursor', body.next_cursor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}&limit=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.2 Halaman 2 (limit=1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('satu item: article_id_2', function () { pm.expect(body.items).to.have.lengthOf(1); pm.expect(body.items[0].id).to.eql(pm.environment.get('article_id_2')); });",
+                  "pm.test('next_cursor berupa string buram', function () { pm.expect(body.next_cursor).to.be.a('string').and.not.empty; });",
+                  "pm.environment.set('next_cursor', body.next_cursor);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}&limit=1&cursor={{next_cursor}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{next_cursor}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3.3 Halaman 3 (limit=1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('satu item: article_id', function () { pm.expect(body.items).to.have.lengthOf(1); pm.expect(body.items[0].id).to.eql(pm.environment.get('article_id')); });",
+                  "pm.test('halaman terakhir: next_cursor null', function () { pm.expect(body.next_cursor).to.be.null; });",
+                  "pm.environment.unset('next_cursor');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}&limit=1&cursor={{next_cursor}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{next_cursor}}"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "limit=1 menelusuri tiga artikel satu per satu. next_cursor dari respons dipakai apa adanya di parameter cursor halaman berikutnya."
+    },
+    {
+      "name": "4. Edit, pencarian, dan cache",
+      "item": [
+        {
+          "name": "4.1 Panaskan cache daftar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('X-Cache bernilai MISS, HIT, atau SHARED', function () { pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT', 'SHARED']); });",
+                  "pm.test('id hasil = [article_id_3, article_id_2, article_id] (urutan terbaru dulu)', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3'), pm.environment.get('article_id_2'), pm.environment.get('article_id')]); });",
+                  "pm.test('next_cursor null (halaman terakhir)', function () { pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                }
+              ]
+            },
+            "description": "Kunci yang sama dengan 2.1; setelah ini daftar ada di cache selama TTL (5 detik)."
+          }
+        },
+        {
+          "name": "4.2 Edit artikel pertama (PATCH judul dan isi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const a = pm.response.json();",
+                  "const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+                  "pm.test('bentuk artikel: id, author{id,name}, title, body, created_at, updated_at', function () {",
+                  "  pm.expect(a.id).to.match(uuidRe); pm.expect(a.author.id).to.match(uuidRe); pm.expect(a.author.name).to.be.a('string');",
+                  "  pm.expect(a.title).to.be.a('string'); pm.expect(a.body).to.be.a('string');",
+                  "  pm.expect(Date.parse(a.created_at)).to.not.be.NaN; pm.expect(Date.parse(a.updated_at)).to.not.be.NaN;",
+                  "});",
+                  "pm.test('id sama', function () { pm.expect(a.id).to.eql(pm.environment.get('article_id')); });",
+                  "pm.test('created_at TIDAK berubah', function () { pm.expect(a.created_at).to.eql(pm.environment.get('created_at_awal')); });",
+                  "pm.test('updated_at maju', function () { pm.expect(Date.parse(a.updated_at)).to.be.above(Date.parse(pm.environment.get('updated_at_awal'))); });",
+                  "pm.test('judul berubah', function () { pm.expect(a.title).to.not.eql(pm.environment.get('judul_awal')); });",
+                  "pm.environment.set('judul_diedit', a.title);",
+                  "pm.environment.set('updated_at_edit', a.updated_at);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles/{{article_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles",
+                "{{article_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Laporan Postman {{run_token}} (diedit)\",\n  \"body\": \"Isi diperbarui. Kata baru rev{{run_token}}.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "created_at tetap, updated_at maju."
+          }
+        },
+        {
+          "name": "4.3 Edit langsung terlihat di pencarian kata baru",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('X-Cache bernilai MISS, HIT, atau SHARED', function () { pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['MISS', 'HIT', 'SHARED']); });",
+                  "pm.test('id hasil = [article_id] (urutan terbaru dulu)', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id')]); });",
+                  "pm.test('next_cursor null (halaman terakhir)', function () { pm.expect(body.next_cursor).to.be.null; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query=rev{{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "rev{{run_token}}"
+                }
+              ]
+            },
+            "description": "Kata 'rev<run_token>' baru ada setelah edit dan kunci cache-nya belum pernah dipakai, jadi langsung ditemukan tanpa reindex."
+          }
+        },
+        {
+          "name": "4.4 Daftar yang sama SEGERA setelah edit (boleh basi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "const src = pm.response.headers.get('X-Cache');",
+                  "const a1 = body.items.find(function (x) { return x.id === pm.environment.get('article_id'); });",
+                  "pm.test('urutan tetap [3, 2, 1] dan created_at tidak berubah', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3'), pm.environment.get('article_id_2'), pm.environment.get('article_id')]); pm.expect(a1.created_at).to.eql(pm.environment.get('created_at_awal')); });",
+                  "if (src === 'HIT') {",
+                  "  pm.test('HIT: snapshot lama UTUH (judul lama dan updated_at lama, tidak campuran)', function () { pm.expect(a1.title).to.eql(pm.environment.get('judul_awal')); pm.expect(a1.updated_at).to.eql(pm.environment.get('updated_at_awal')); });",
+                  "} else {",
+                  "  pm.test('bukan HIT (' + src + '): sudah memuat edit, atau TTL lewat karena jeda manual', function () { pm.expect(a1.title).to.eql(pm.environment.get('judul_diedit')); });",
+                  "}",
+                  "console.log('4.4 X-Cache = ' + src);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                }
+              ]
+            },
+            "description": "Tidak ada invalidasi saat PATCH: dalam TTL 5 detik daftar yang sudah di-cache tetap menampilkan snapshot lama. Bila Anda menjalankan manual dengan jeda >5 detik, hasilnya MISS dan sudah segar; kedua kemungkinan diperiksa."
+          }
+        },
+        {
+          "name": "4.5 Daftar setelah TTL lewat (menunggu cache_wait_ms)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const wait = parseInt(pm.environment.get('cache_wait_ms') || '6000', 10);",
+                  "console.log('menunggu ' + wait + ' ms agar TTL cache habis...');",
+                  "setTimeout(function () {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "const a1 = body.items.find(function (x) { return x.id === pm.environment.get('article_id'); });",
+                  "pm.test('X-Cache = MISS (dimuat ulang dari database)', function () { pm.expect(pm.response.headers.get('X-Cache')).to.eql('MISS'); });",
+                  "pm.test('judul baru, updated_at = hasil PATCH, created_at awal', function () { pm.expect(a1.title).to.eql(pm.environment.get('judul_diedit')); pm.expect(a1.updated_at).to.eql(pm.environment.get('updated_at_edit')); pm.expect(a1.created_at).to.eql(pm.environment.get('created_at_awal')); });",
+                  "pm.test('posisi dalam daftar tidak berubah', function () { pm.expect(body.items.map(function (x) { return x.id; })).to.eql([pm.environment.get('article_id_3'), pm.environment.get('article_id_2'), pm.environment.get('article_id')]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                }
+              ]
+            },
+            "description": "Pre-request script menunggu cache_wait_ms (bawaan 6000 ms, TTL bawaan 5 detik). Naikkan nilainya bila ARTICLE_CACHE_TTL server diubah."
+          }
+        },
+        {
+          "name": "4.6 Permintaan berikutnya dilayani cache",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('X-Cache = HIT', function () { pm.expect(pm.response.headers.get('X-Cache')).to.eql('HIT'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query={{run_token}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{run_token}}"
+                }
+              ]
+            },
+            "description": "Gagal bila ARTICLE_CACHE_TTL=0 (cache mati, tanpa header X-Cache)."
+          }
+        }
+      ],
+      "description": "Edit mengubah title dan body, created_at tetap. Cache 5 detik per instance tanpa invalidasi: daftar yang sudah di-cache basi sampai TTL habis."
+    },
+    {
+      "name": "5. Validasi dan galat",
+      "item": [
+        {
+          "name": "5.1 Judul kosong",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=title code=required', function () { pm.expect(e.details[0].field).to.eql('title'); pm.expect(e.details[0].code).to.eql('required'); });",
+                  "pm.test('X-Request-Id dari klien dikembalikan', function () { pm.expect(pm.response.json().error.request_id).to.eql('postman-' + pm.environment.get('run_token')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "postman-{{run_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"{{author_id}}\",\n  \"title\": \"   \",\n  \"body\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.2 Judul 256 karakter",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('title_256', 'a'.repeat(256));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=title code=too_long', function () { pm.expect(e.details[0].field).to.eql('title'); pm.expect(e.details[0].code).to.eql('too_long'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"{{author_id}}\",\n  \"title\": \"{{title_256}}\",\n  \"body\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.3 author_id tidak ada di database",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', function () { pm.response.to.have.status(422); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = author_not_found', function () { pm.expect(e.code).to.eql('author_not_found'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=author_id code=not_found', function () { pm.expect(e.details[0].field).to.eql('author_id'); pm.expect(e.details[0].code).to.eql('not_found'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"{{unknown_author_id}}\",\n  \"title\": \"t\",\n  \"body\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.4 author_id bukan UUID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=author_id code=invalid_format', function () { pm.expect(e.details[0].field).to.eql('author_id'); pm.expect(e.details[0].code).to.eql('invalid_format'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"bukan-uuid\",\n  \"title\": \"t\",\n  \"body\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.5 Field tidak dikenal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=judul code=unknown_field', function () { pm.expect(e.details[0].field).to.eql('judul'); pm.expect(e.details[0].code).to.eql('unknown_field'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": \"{{author_id}}\",\n  \"title\": \"t\",\n  \"body\": \"x\",\n  \"judul\": \"y\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.6 Content-Type bukan JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 415', function () { pm.response.to.have.status(415); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = unsupported_media_type', function () { pm.expect(e.code).to.eql('unsupported_media_type'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.7 limit di atas 50",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=limit code=out_of_range', function () { pm.expect(e.details[0].field).to.eql('limit'); pm.expect(e.details[0].code).to.eql('out_of_range'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?limit=51",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "51"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.8 limit 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=limit code=out_of_range', function () { pm.expect(e.details[0].field).to.eql('limit'); pm.expect(e.details[0].code).to.eql('out_of_range'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?limit=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.9 cursor rusak",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=cursor code=invalid_cursor', function () { pm.expect(e.details[0].field).to.eql('cursor'); pm.expect(e.details[0].code).to.eql('invalid_cursor'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?cursor=rusak",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "rusak"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.10 Parameter query ganda",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=query code=duplicate', function () { pm.expect(e.details[0].field).to.eql('query'); pm.expect(e.details[0].code).to.eql('duplicate'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/articles?query=a&query=b",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "a"
+                },
+                {
+                  "key": "query",
+                  "value": "b"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.11 PATCH tanpa field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0].code = required (tanpa field)', function () { pm.expect(e.details[0].code).to.eql('required'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles/{{article_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles",
+                "{{article_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.12 PATCH dengan null",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', function () { pm.response.to.have.status(400); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = validation_failed', function () { pm.expect(e.code).to.eql('validation_failed'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });",
+                  "pm.test('details[0]: field=title code=invalid_type', function () { pm.expect(e.details[0].field).to.eql('title'); pm.expect(e.details[0].code).to.eql('invalid_type'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles/{{article_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles",
+                "{{article_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5.13 PATCH artikel tidak ada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', function () { pm.response.to.have.status(404); });",
+                  "const e = pm.response.json().error;",
+                  "pm.test('error.code = article_not_found', function () { pm.expect(e.code).to.eql('article_not_found'); });",
+                  "pm.test('request_id terisi', function () { pm.expect(e.request_id).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/articles/{{unknown_article_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "articles",
+                "{{unknown_article_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "description": "Semua galat memakai satu amplop {error:{code,message,details[],request_id}}. 5.1 sekaligus memeriksa X-Request-Id."
+    }
+  ]
+}

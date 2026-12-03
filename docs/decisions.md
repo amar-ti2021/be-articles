@@ -287,3 +287,4 @@ keempat mutasi digagalkan. Lihat `docs/evidence/04-mutation-check.txt` dan `docs
 | `docs/evidence/12-*` | Pengungkit sisi database (`random_page_cost=1.1`), jendela gabungan, HTTP dengan DSN (bagian 5) |
 | `docs/evidence/13-final-test-integration.log` | `make test-integration` penuh sebelum README: 0 gagal, 0 skip |
 | `docs/evidence/14-*` | Perbaikan `make test` tanpa DSN: log tanpa DSN, `make test-integration` ulang, dan uji mutasi penjaga pemeriksaan jalur |
+| `docs/evidence/15-postman-harness-run.txt` | Alur koleksi Postman dijalankan dengan `scripts/postman-harness.js`: 115 assertion lolos (bukan newman/Postman; lihat `docs/postman/README.md`) |

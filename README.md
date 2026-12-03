@@ -16,6 +16,8 @@ Butuh Docker. Go dijalankan di container terpin (`scripts/go.sh`), jadi Go tidak
 | `make seed-bench` | Isi database `article_bench` dengan 1.000.000 artikel (bahan query plan). **Menghapus dan membuat ulang `article_bench`**, lihat "Verifikasi assesor" |
 | `make explain-suite` | Ulangi plan sesudah perbaikan terhadap `article_bench` (hanya membaca) |
 
+Koleksi Postman beserta environment dan cara mendapatkan variabelnya (terutama `author_id`): `docs/postman/README.md`.
+
 Hasil validasi terakhir: `make fmt`, `make vet` bersih; `make test` tanpa DSN lolos (test database dilewati, `docs/evidence/14-make-test-no-dsn.txt`); `make test-integration` dengan DSN: 373 lolos, 0 gagal, 0 dilewati,
 6 paket `ok` (`docs/evidence/14-test-integration-after-guard-fix.log`). Pemeriksaan bahwa setiap jalur query daftar benar-benar dijalankan hanya berlaku saat database ada, dan wajib gagal bila database wajib tetapi tidak dipakai (`docs/evidence/14-list-paths-guard-mutation.txt`). Kontrak API: `docs/api.md`.
 
@@ -250,4 +252,4 @@ Kegagalan kedua, yang tertangkap uji mutasi (test urutan awal tidak mendeteksi h
 ## Struktur dan dokumen
 
 - `cmd/` (`api`, `migrate`, `seed`, `burst`), `internal/article` (domain, port), `internal/article/postgres` (adapter, migrasi, query), `internal/cache`, `internal/transport/httpapi`, `internal/seedgen`, `internal/archtest`, `scripts/`.
-- `docs/decisions.md` (keputusan dan indeks bukti), `docs/api.md`, `docs/search-limits.md`, `docs/query-plans.md`, `docs/followup-experiments.md`, `docs/ai-usage-notes.md`, `docs/evidence/` (output mentah).
+- `docs/decisions.md` (keputusan dan indeks bukti), `docs/api.md`, `docs/search-limits.md`, `docs/query-plans.md`, `docs/followup-experiments.md`, `docs/ai-usage-notes.md`, `docs/postman/` (koleksi dan environment Postman), `docs/evidence/` (output mentah).
