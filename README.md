@@ -16,7 +16,7 @@ Butuh Docker. Go dijalankan di container terpin (`scripts/go.sh`), jadi Go tidak
 | `make seed-bench` | Isi database `article_bench` dengan 1.000.000 artikel (bahan query plan). **Menghapus dan membuat ulang `article_bench`**, lihat "Verifikasi assesor" |
 | `make explain-suite` | Ulangi plan sesudah perbaikan terhadap `article_bench` (hanya membaca) |
 
-Koleksi Postman beserta environment: `docs/postman/README.md`, termasuk perintah newman. Setelah `make run`, koleksi langsung bisa dijalankan: `author_id` sudah terisi dengan author demo dari migrasi `000002_demo_author`. **Kompatibilitas dengan Postman dan newman belum terverifikasi** (baru dijalankan dengan harness Node).
+Koleksi Postman beserta environment: `docs/postman/README.md`, termasuk perintah newman. Setelah `make run`, koleksi langsung bisa dijalankan: `author_id` sudah terisi dengan author demo dari migrasi `000002_demo_author`. **Kompatibilitas dengan Postman dan newman: terverifikasi oleh pemilik repositori** (dilaporkan berhasil, 2026-12-03; versi dan keluaran tidak dicatat, jadi tidak ada berkas bukti), selain harness Node yang lolos 202 assertion.
 
 Hasil validasi terakhir: `make fmt`, `make vet` bersih; `make test` tanpa DSN lolos (test database dilewati, `docs/evidence/14-make-test-no-dsn.txt`); `make test-integration` dengan DSN: 373 lolos, 0 gagal, 0 dilewati,
 6 paket `ok` (`docs/evidence/14-test-integration-after-guard-fix.log`). Pemeriksaan bahwa setiap jalur query daftar benar-benar dijalankan hanya berlaku saat database ada, dan wajib gagal bila database wajib tetapi tidak dipakai (`docs/evidence/14-list-paths-guard-mutation.txt`). Kontrak API: `docs/api.md`.

@@ -38,7 +38,7 @@ make run             # API database article di http://127.0.0.1:9080, untuk fold
 
 `make seed-bench` sudah menyertakan migrasi dan author demo, jadi `make migrate-bench` tidak perlu dijalankan sesudahnya. Seed ulang memutus koneksi `app-bench` lebih dulu; jalankan `make run-bench` lagi sesudahnya.
 
-> **Kompatibilitas dengan aplikasi Postman dan newman: BELUM TERVERIFIKASI.** Koleksi baru dijalankan dengan harness Node buatan sendiri; lihat "Status verifikasi" di bawah. Perintah newman di bagian ini mengikuti dokumentasi newman, belum dijalankan.
+> **Kompatibilitas dengan aplikasi Postman dan newman: terverifikasi oleh pemilik repositori** (dilaporkan berhasil pada 2026-12-03). Versi Postman dan newman, serta keluaran eksekusinya, **tidak dicatat**, dan tidak ada berkas buktinya di `docs/evidence/`; lihat "Status verifikasi" di bawah. Sebelumnya koleksi hanya dijalankan dengan harness Node buatan sendiri.
 
 ### Dengan newman
 
@@ -219,13 +219,13 @@ Waktu respons tampil di Postman; bandingkan dengan `docs/query-plans.md`. Koleks
 | Lingkungan | Status | Dicatat |
 |---|---|---|
 | Harness Node (`scripts/postman-harness.js`) | Lolos: **202 assertion, 0 gagal** (folder A dan B), environment apa adanya, terhadap `make run-bench` (9082) dan `make run` (9080). Uji negatif: 3 skenario sengaja salah (kata langka diganti kata umum, author long-tail diganti, `bench_url` ke dataset kecil) menghasilkan 2, 2, dan 25 kegagalan | 2026-12-03, Node v22.19.0, `docs/evidence/18-postman-bench-run.txt` |
-| newman 6.2.3 | **BELUM TERVERIFIKASI** | belum dijalankan |
-| Aplikasi Postman (Runner) | **BELUM TERVERIFIKASI** | belum dijalankan |
+| newman | **Terverifikasi** oleh pemilik repositori: dilaporkan berhasil, tidak ada test yang gagal | 2026-12-03 (tanggal laporan). Versi, jumlah assertion, dan keluaran **tidak dicatat**; tidak ada berkas bukti. Perintah di bagian newman memakai `newman@6.2.3`; belum tercatat apakah versi itu yang dipakai |
+| Aplikasi Postman (Runner) | **Terverifikasi** oleh pemilik repositori: dilaporkan berhasil, tidak ada test yang gagal | 2026-12-03 (tanggal laporan). Versi Postman dan keluaran **tidak dicatat**; tidak ada berkas bukti |
 
 Harness hanya meniru sebagian kecil `pm.*` dan assertion chai yang dipakai koleksi ini, serta mengodekan spasi pada nilai query menjadi `%20`. Ia membuktikan bahwa request, urutan, variabel, dan nilai yang diharapkan cocok dengan API sungguhan.
-Ia **tidak** membuktikan bahwa Postman atau newman menafsirkan koleksi dengan cara yang sama. Status newman dan Postman tetap "belum terverifikasi" sampai tabel di atas diperbarui berdasarkan eksekusi nyata.
+Ia **tidak** membuktikan bahwa Postman atau newman menafsirkan koleksi dengan cara yang sama; untuk itu status newman dan Postman di tabel di atas bersumber dari eksekusi nyata pemilik repositori. Karena keluarannya tidak disimpan, status itu adalah laporan, bukan bukti yang bisa diperiksa assesor.
 
-Hal yang paling perlu diperhatikan saat verifikasi di Postman atau newman, karena di situlah harness paling mungkin berbeda:
+Hal yang paling perlu diperhatikan saat verifikasi (atau verifikasi ulang) di Postman atau newman, karena di situlah harness paling mungkin berbeda:
 
 1. **Impor** koleksi dan environment tanpa peringatan; environment terpilih dan semua variabel sudah terisi. Pastikan `make run-bench` dan `make run` sudah berjalan.
 2. **A2.x dan A3.x**: nilai `author` berisi spasi (`Redaksi Nusantara`, `probe  50 artikel` dengan DUA spasi) harus sampai ke server utuh dan menemukan artikelnya (A3.2 harus 50 item); di folder B, 2.2 dan 2.3 harus menemukan 3 artikel.
@@ -235,5 +235,5 @@ Hal yang paling perlu diperhatikan saat verifikasi di Postman atau newman, karen
 6. **B/5.1**: header `X-Request-Id` kustom harus dikembalikan di `error.request_id`.
 7. Ringkasan: tidak ada test yang gagal. Jumlah assertion di Postman/newman dapat berbeda dari angka harness (202) karena cara menghitungnya; yang menentukan adalah **0 gagal**.
 
-Setelah menjalankannya, perbarui tabel di atas (lingkungan, status, tanggal, versi Postman atau newman) dan, bila ada selisih, catat butir mana yang berbeda. Simpan keluaran newman di `docs/evidence/` (mis. dari `--reporter-json-export`) agar bisa diperiksa.
+Untuk melengkapi catatan: bila verifikasi diulang, isi versi Postman dan newman di tabel di atas dan simpan keluaran newman di `docs/evidence/` (mis. dari `--reporter-json-export`) agar bisa diperiksa. Bila ada selisih, catat butir mana yang berbeda.
 Bila ada selisih, anggap koleksinya yang perlu diperbaiki, bukan API: bukti perilaku API ada di test Go dan `docs/evidence/`.

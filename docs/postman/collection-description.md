@@ -1,4 +1,4 @@
-**Kompatibilitas Postman dan newman: BELUM TERVERIFIKASI** (baru dijalankan dengan harness Node; lihat README, bagian "Status verifikasi").
+**Kompatibilitas Postman dan newman: terverifikasi oleh pemilik repositori** (dilaporkan 2026-12-03: berhasil; versi dan keluaran eksekusi tidak dicatat; lihat README, bagian "Status verifikasi"). Harness Node juga lolos (202 assertion, 0 gagal).
 
 Koleksi uji Article Service. Dokumentasi lengkap: `docs/postman/README.md` di repositori.
 
