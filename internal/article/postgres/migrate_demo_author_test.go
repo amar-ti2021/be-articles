@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -40,7 +41,7 @@ func TestPostmanEnvironmentUsesDemoAuthor(t *testing.T) {
 		t.Fatalf("id demo %s bukan UUIDv7", demo)
 	}
 
-	raw, err := os.ReadFile("../../../docs/postman/article-service.local.postman_environment.json")
+	raw, err := os.ReadFile("../../../docs/postman/article-service.demo.postman_environment.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,5 +119,21 @@ func TestDemoAuthorMigration(t *testing.T) {
 	}
 	if n, _ := count(); n != 1 {
 		t.Fatalf("author demo yang punya artikel harus dibiarkan, jumlah=%d", n)
+	}
+}
+
+// Seed benchmark tidak boleh membuang author demo: demo Postman atas article_bench membutuhkannya.
+// Pemeriksaan teks sengaja sederhana; perilaku sebenarnya diverifikasi dengan menjalankan seed (docs/evidence/18-*).
+func TestSeedBenchKeepsDemoAuthor(t *testing.T) {
+	b, err := os.ReadFile("../../../scripts/seed-bench.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	if strings.Contains(s, "DELETE FROM authors") {
+		t.Error("seed-bench.sh menghapus author; author demo harus dipertahankan")
+	}
+	if !strings.Contains(s, "ensure_demo_author\n") || !strings.Contains(s, "000002_demo_author.up.sql") {
+		t.Error("seed-bench.sh harus memastikan author demo ada di akhir setup lewat SQL migrasi 000002")
 	}
 }

@@ -54,5 +54,41 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # --- Profil "bench": API yang melayani database bukti article_bench (1.000.000 artikel) untuk demo assesor.
+  # Tidak ikut `make run`; dijalankan lewat `make run-bench` setelah `make seed-bench`.
+  migrate-bench:
+    profiles: ["bench"]
+    build: .
+    image: article-be:local
+    container_name: article-be-migrate-bench
+    entrypoint: ["/migrate"]
+    environment:
+      ARTICLE_DSN: postgres://${POSTGRES_USER:-article}:${POSTGRES_PASSWORD:-article}@db:5432/${BENCH_DB:-article_bench}?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app-bench:
+    profiles: ["bench"]
+    build: .
+    image: article-be:local
+    container_name: article-be-app-bench
+    environment:
+      ARTICLE_DSN: postgres://${POSTGRES_USER:-article}:${POSTGRES_PASSWORD:-article}@db:5432/${BENCH_DB:-article_bench}?sslmode=disable
+      ARTICLE_ADDR: ":8080"
+    ports:
+      # Hanya loopback, port di atas 9000.
+      - "127.0.0.1:${BENCH_APP_HOST_PORT:-9082}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate-bench:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
 volumes:
   article-be-pgdata:

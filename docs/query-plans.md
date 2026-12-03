@@ -12,7 +12,7 @@ di container `article-be-db` (bukan database `article` milik pengembangan). Mani
 
 | Sifat | Nilai terukur di database |
 |---|---|
-| Artikel / author | 1.000.000 / 42.006 (2.213 author tanpa artikel) |
+| Artikel / author | 1.000.000 / 42.006 dari generator (2.213 tanpa artikel); sejak migrasi 000002 diterapkan ke `article_bench`: 42.007 (+ author demo tanpa artikel). Plan dan waktu di bawah diukur sebelum itu |
 | Author terbesar | "Redaksi Nusantara": 300.000 artikel (tepat 30,00%) |
 | Nama sama dengan author besar | satu author "Redaksi Nusantara" lain dengan 40 artikel (long-tail) |
 | Author pengukur | "Probe 1/50/500/5000 Artikel" (1, 50, 500, 5.000 artikel) |

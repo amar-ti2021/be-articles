@@ -1,0 +1,19 @@
+# seed pada database kecil baru article_bench_demochk (N=20000), lalu jalur ensure-demo setelah author demo dihapus
+NOTICE:  database "article_bench_demochk" does not exist, skipping
+migrasi selesai
+rencana siap: 20000 artikel, 846 author (0.0 dtk)
+rencana siap: 20000 artikel, 846 author (0.0 dtk)
+rencana siap: 20000 artikel, 846 author (0.0 dtk)
+  20000/20000 (100%) setelah 10 dtk
+COPY selesai dalam 11 dtk
+author demo ada: 01900000-0000-7000-8000-00000000de30
+articles=20000
+authors=847
+ukuran total=99 MB
+2
+847
+01900000-0000-7000-8000-00000000de30 | Penulis Demo
+== kosongkan author demo lalu ensure-demo
+0
+migrasi selesai
+author demo ada: 01900000-0000-7000-8000-00000000de30

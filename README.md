@@ -56,7 +56,7 @@ Lengkap di `docs/decisions.md` dan `docs/search-limits.md`.
 
 ## Bukti query plan (kewajiban dokumen)
 
-Data: 1.000.000 artikel sintetis deterministik (`cmd/seed`, seed `20261203`), 42.006 author; **"Redaksi Nusantara" memiliki 300.000 artikel (tepat 30%)**, dan author lain bernama sama memiliki 40;
+Data: 1.000.000 artikel sintetis deterministik (`cmd/seed`, seed `20261203`), 42.006 author dari generator (+1 author demo dari migrasi 000002 = 42.007 di database; plan dan waktu di bawah diukur sebelum author demo ditambahkan, yang tidak memiliki artikel); **"Redaksi Nusantara" memiliki 300.000 artikel (tepat 30%)**, dan author lain bernama sama memiliki 40;
 kelompok senama lain ("Budi Santoso" dst.); isi Indonesia, Inggris, dan campuran dengan kosakata, frekuensi, dan waktu kemunculan yang bervariasi. Tabel 3.491 MB, GIN 500 MB, database 4,19 GB.
 
 Mesin: laptop Intel Core i5-1135G7 (4 core/8 thread), RAM 15 GiB, NVMe, Linux 6.12, Docker 28.4, **governor CPU `powersave`**; PostgreSQL 17.11 di container dengan pengaturan bawaan
@@ -121,7 +121,7 @@ make up            # menyalakan container article-be-db (aman diulang)
 make seed-bench    # MENGHAPUS DAN MEMBUAT ULANG article_bench; lewati bila datanya sudah ada dan ingin dipertahankan
 ```
 
-Migrasi 000002 menambah satu author demo ke database mana pun; `seed-bench.sh` membuangnya dari `article_bench`, jadi hitungan di bawah tidak berubah. Akhir keluaran seed: `articles=1000000`, `authors=42006`, dan `ukuran total=` (sekitar 4,2 GB).
+Migrasi 000002 menambah satu author demo ("Penulis Demo", tanpa artikel) ke database mana pun, termasuk `article_bench`; `seed-bench.sh` **tidak** menghapusnya dan memastikannya ada lagi di langkah terakhir. Jadi `authors` = 42.006 dari generator + 1 = **42.007**. Untuk `article_bench` yang sudah ada dan dibuat sebelum migrasi 000002, `make migrate-bench` menambahkannya tanpa menghapus data. Akhir keluaran seed: `articles=1000000`, `authors=42007`, `author demo ada: ...`, dan `ukuran total=` (sekitar 4,2 GB). Demo Postman atas dataset ini: `docs/postman/README.md` (`make run-bench`, port 9082).
 
 ### Langkah 2: periksa dataset
 
@@ -129,7 +129,7 @@ Migrasi 000002 menambah satu author demo ke database mana pun; `seed-bench.sh` m
 psqlb() { docker exec -i article-be-db psql -U article -d article_bench -X -q -At -F ' | ' "$@"; }
 
 psqlb -c "SELECT 'articles=' || count(*) FROM articles" -c "SELECT 'authors=' || count(*) FROM authors"
-# articles=1000000 / authors=42006
+# articles=1000000 / authors=42007     (42.006 dari generator + author demo)
 
 psqlb -c "SELECT au.name, count(*), round(100.0*count(*)/(SELECT count(*) FROM articles),2) FROM articles a JOIN authors au ON au.id=a.author_id GROUP BY au.id, au.name ORDER BY 2 DESC LIMIT 3"
 # Redaksi Nusantara | 300000 | 30.00     (author besar: tepat 30%)
@@ -143,7 +143,7 @@ psqlb -c "SELECT normalize_author_name(name), count(*) FROM authors GROUP BY 1 H
 # budi | 603, john | 313, siti | 271, budi santoso | 246, agus | 241   (banyak author senama)
 
 psqlb -c "SELECT 'author dengan <100 artikel=' || count(*) FILTER (WHERE n<100) || ' dari ' || count(*) FROM (SELECT au.id, count(a.id) n FROM authors au LEFT JOIN articles a ON a.author_id=au.id GROUP BY au.id) t"
-# author dengan <100 artikel=41154 dari 42006     (ekor panjang)
+# author dengan <100 artikel=41155 dari 42007     (ekor panjang; 41.154 dari 42.006 tanpa author demo)
 
 psqlb -c "SELECT 'yang (ID)=' || count(*) FILTER (WHERE search_tsv @@ plainto_tsquery('indonesian','yang')) || ' | government (EN)=' || count(*) FILTER (WHERE search_tsv @@ plainto_tsquery('english','government')) || ' | keduanya=' || count(*) FILTER (WHERE search_tsv @@ plainto_tsquery('indonesian','yang') AND search_tsv @@ plainto_tsquery('english','government')) FROM articles"
 # yang (ID)=679201 | government (EN)=20279 | keduanya=2862     (bahasa campuran, termasuk dalam satu artikel)

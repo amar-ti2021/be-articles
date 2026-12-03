@@ -5,7 +5,11 @@
 # - Memeriksa sisa disk sebelum mulai dan selama pemuatan (berhenti bila < 1,5 GB bebas).
 # - Hasil identik untuk SEED dan N yang sama (generator deterministik).
 #
+# - Author demo (migrasi 000002, dipakai koleksi Postman) TIDAK dihapus: migrasi membuatnya, dan langkah terakhir memastikannya ada
+#   lagi dengan SQL migrasi yang sama (idempoten), seandainya tabel dikosongkan. Jumlah author = hasil generator + 1.
+#
 #   scripts/seed-bench.sh            # N=1000000, SEED=20261203
+#   scripts/seed-bench.sh ensure-demo   # hanya migrasi + pastikan author demo ada, pada database yang sudah ada (tanpa menghapus apa pun)
 #   N=20000 BENCH_DB=article_bench_smoke scripts/seed-bench.sh   # uji cepat tanpa menyentuh article_bench
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,6 +25,26 @@ MIN_FREE_MB="${MIN_FREE_MB:-1500}"
 psql_() { docker exec -i "$CONTAINER" psql -U article -v ON_ERROR_STOP=1 -q "$@"; }
 free_mb() { df --output=avail -B1M /home | tail -1 | tr -d ' '; }
 
+DEMO_SQL="internal/article/postgres/migrations/000002_demo_author.up.sql"
+DEMO_ID="$(grep -oE "'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'" "$DEMO_SQL" | head -1 | tr -d "'")"
+[ -n "$DEMO_ID" ] || { echo "id author demo tidak ditemukan di $DEMO_SQL" >&2; exit 1; }
+
+# Memastikan author demo ada di $DB: SQL yang sama dengan migrasi 000002 (ON CONFLICT DO NOTHING), lalu diperiksa.
+ensure_demo_author() {
+  psql_ -d "$DB" < "$DEMO_SQL"
+  [ "$(psql_ -d "$DB" -At -c "SELECT count(*) FROM authors WHERE id = '$DEMO_ID'")" = "1" ] \
+    || { echo "author demo $DEMO_ID tidak ada di $DB setelah dipastikan" >&2; exit 1; }
+  echo "author demo ada: $DEMO_ID"
+}
+
+if [ "${1:-}" = "ensure-demo" ]; then
+  [ "$(psql_ -d article -At -c "SELECT count(*) FROM pg_database WHERE datname = '$DB'")" = "1" ] \
+    || { echo "database $DB belum ada: jalankan scripts/seed-bench.sh dulu" >&2; exit 1; }
+  ARTICLE_DSN="postgres://article:article@127.0.0.1:${PORT}/${DB}?sslmode=disable" scripts/go.sh run ./cmd/migrate
+  ensure_demo_author
+  exit 0
+fi
+
 mkdir -p .cache
 [ "$(free_mb)" -ge $((MIN_FREE_MB * 3)) ] || { echo "sisa disk terlalu kecil: $(free_mb) MB" >&2; exit 1; }
 
@@ -28,10 +52,6 @@ scripts/go.sh build -o .cache/seed ./cmd/seed
 
 psql_ -d article -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
 ARTICLE_DSN="postgres://article:article@127.0.0.1:${PORT}/${DB}?sslmode=disable" scripts/go.sh run ./cmd/migrate
-
-# Migrasi 000002 menyisipkan satu author demo (id tetap) untuk koleksi Postman. Data bukti harus berisi tepat authors dari generator
-# (42.006 untuk N=1000000), jadi author demo dibuang di database bukti saja.
-psql_ -d "$DB" -c "DELETE FROM authors WHERE id = '01900000-0000-7000-8000-00000000de30'"
 
 .cache/seed -articles "$N" -seed "$SEED" -table manifest > .cache/manifest-$DB.json
 .cache/seed -articles "$N" -seed "$SEED" -table authors | psql_ -d "$DB" -c "COPY authors (id, name) FROM STDIN WITH (FORMAT csv)"
@@ -53,5 +73,6 @@ start=$(date +%s)
 echo "COPY selesai dalam $(( $(date +%s) - start )) dtk"
 
 psql_ -d "$DB" -c "VACUUM (ANALYZE) articles" -c "ANALYZE authors"
+ensure_demo_author   # bagian akhir setup: author demo selalu ada, termasuk bila tabel sempat dikosongkan
 psql_ -d "$DB" -At -c "SELECT 'articles=' || count(*) FROM articles" -c "SELECT 'authors=' || count(*) FROM authors" \
   -c "SELECT 'ukuran total=' || pg_size_pretty(pg_database_size('$DB'))"

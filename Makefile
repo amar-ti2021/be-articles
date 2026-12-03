@@ -5,22 +5,37 @@ SHELL := /usr/bin/env bash
 GO       := scripts/go.sh
 DB_PORT  ?= 9432
 DB_DSN   ?= postgres://article:article@127.0.0.1:$(DB_PORT)/article?sslmode=disable
+# Database bukti query plan dan demo assesor; hanya nama berawalan article_bench yang diterima skrip yang menulis ke sana.
+BENCH_DB ?= article_bench
 
-.PHONY: up down run smoke migrate seed-bench explain-suite fmt vet test test-integration
+.PHONY: up down run run-bench smoke migrate migrate-bench seed-bench explain-suite fmt vet test test-integration
 
 up:
 	docker compose up -d --wait db
 
 down:
-	docker compose down
+	docker compose --profile bench down
 
 # Membangun image dan menjalankan db + migrasi + app (http://127.0.0.1:9080).
 run:
 	docker compose up -d --build --wait app
 
 # Database bukti query plan (1.000.000 artikel) di container db; lihat scripts/seed-bench.sh dan docs/query-plans.md.
+# PERHATIAN: menghapus dan membuat ulang database article_bench. Koneksi app-bench dilepas lebih dulu; jalankan `make run-bench` sesudahnya.
 seed-bench: up
+	-docker compose --profile bench stop app-bench
 	scripts/seed-bench.sh
+
+# Menerapkan migrasi (termasuk author demo 000002) ke article_bench yang SUDAH ada, tanpa menghapus datanya.
+migrate-bench: up
+	@case "$(BENCH_DB)" in article_bench*) ;; *) echo "BENCH_DB harus diawali article_bench (dapat: $(BENCH_DB))"; exit 1;; esac
+	ARTICLE_DSN='postgres://article:article@127.0.0.1:$(DB_PORT)/$(BENCH_DB)?sslmode=disable' $(GO) run ./cmd/migrate
+
+# API yang melayani article_bench di http://127.0.0.1:9082 (migrasi diterapkan dulu oleh service migrate-bench). Butuh `make seed-bench` sekali.
+run-bench: up
+	@docker compose exec -T db psql -U article -d article -XAtq -c "SELECT 1 FROM pg_database WHERE datname = '$(BENCH_DB)'" | grep -q 1 \
+	  || { echo "database $(BENCH_DB) belum ada: jalankan make seed-bench dulu"; exit 1; }
+	docker compose --profile bench up -d --build --wait app-bench
 
 explain-suite:
 	python3 -I scripts/explain-suite.py after-required
