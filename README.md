@@ -67,7 +67,7 @@ Empat query wajib; semua mengembalikan 21 baris (limit 20 + 1), waktu *Execution
 | Query | Sebelum | Sesudah |
 |---|---|---|
 | Daftar tanpa filter | 0,06 ms (67 buffer) | 0,04 ms (70 buffer) |
-| Author besar (300.040 artikel, dua author senama) | **361 ms**, 154.366 buffer | **0,09 ms**, 109 buffer |
+| Author besar (300.040 artikel, dua author senama) | **361 ms**, 154.359 buffer | **0,09 ms**, 109 buffer |
 | Author long-tail (50 artikel) | 0,05 ms | 0,07 ms |
 | Keyword `xorvanik` (10% artikel) | 0,57 ms | 0,64 ms |
 | Keyword langka `xavimura` (10 artikel) | **2.483 ms**, 2.980.083 buffer | **10,2 ms**, 15.230 buffer |

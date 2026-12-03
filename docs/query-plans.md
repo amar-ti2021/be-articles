@@ -75,7 +75,7 @@ Waktu di bawah adalah *Execution Time* run 1 / run 3 (hangat). Semua mengembalik
 |---|---|---|---|
 | Q1 daftar tanpa filter | `Index Scan articles_created_at_id_idx` + `Limit` | 0,45 / 0,06 ms | 67 |
 | Q1b sama, kursor di tengah (baris ke-500.001) | idem, `Index Cond` pada kursor | 1,6 / 0,07 ms | 58 |
-| **Q2 author besar** | `Nested Loop` 300.040 baris + `Sort` top-N + `Limit` | **390 / 361 ms** | **154.366** |
+| **Q2 author besar** | `Nested Loop` 300.040 baris + `Sort` top-N + `Limit` | **390 / 361 ms** | **154.359** |
 | **Q2b author besar, kursor di tengah** | idem | **228 / 196 ms** | **82.929** |
 | Q3 author long-tail (50 artikel) | `Index Scan articles_author_created_at_id_idx` | 0,30 / 0,05 ms | 59 |
 | Q4 keyword `xorvanik` (10%) | `Index Scan articles_created_at_id_idx` + filter `@@` | 1,25 / 0,57 ms | 902 |
@@ -135,7 +135,7 @@ Plan lengkap tiga run tiap statement: `docs/evidence/08-after-explain-required.t
 |---|---|---|---|---|
 | Q1 daftar tanpa filter | terbaru | 0,06 ms | 0,09 / 0,04 ms | 70 |
 | Q1b kursor di tengah | terbaru | 0,07 ms | 0,10 / 0,05 ms | 70 |
-| **Q2 author besar** | LATERAL | **361 ms** (154.366 buffer) | **0,18 / 0,09 ms** | **109** |
+| **Q2 author besar** | LATERAL | **361 ms** (154.359 buffer) | **0,18 / 0,09 ms** | **109** |
 | **Q2b author besar, kursor di tengah** | LATERAL | **196 ms** (82.929 buffer) | **0,18 / 0,08 ms** | **105** |
 | Q3 author long-tail | LATERAL | 0,05 ms | 0,13 / 0,07 ms | 90 |
 | Q4 keyword `xorvanik` (10%) | jendela | 0,57 ms | 0,74 / 0,64 ms | 905 |
